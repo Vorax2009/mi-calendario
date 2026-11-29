@@ -1,4 +1,4 @@
-const CACHE_NAME = 'omnitask-pwa-v2026-11-21-v114';
+const CACHE_NAME = 'omnitask-pwa-v2026-11-28-v115';
 const OFFLINE_URL = './index.html';
 const APP_SHELL = [
   './',
@@ -7,7 +7,17 @@ const APP_SHELL = [
   './manifest.webmanifest',
   './icon.svg',
   './omnitask-icon-192.png?v=5',
-  './omnitask-icon-512.png?v=5'
+  './omnitask-icon-512.png?v=5',
+  './themes/cerezos.webp',
+  './themes/noche.webp',
+  './themes/aurora.webp',
+  './themes/osito.webp',
+  './themes/montanas.webp',
+  './themes/gatito.webp',
+  './themes/bosque.webp',
+  './themes/oceano.webp',
+  './themes/cafe.webp',
+  './themes/lavanda.webp'
 ];
 
 // Servicios externos que nunca se guardan en caché (Firebase de sincronización y feriados)

@@ -359,6 +359,88 @@
 
     /* Los controles no se seleccionan; el texto de las notas sí se puede copiar */
     button, select, summary, [role="button"], label { -webkit-user-select: none; user-select: none; }
+  
+    /* === OMNITASK v1.1.68: TEMAS ILUSTRADOS INTEGRADOS CON EL CALENDARIO === */
+    #ot-bg-theme-layer {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    html[data-bg-theme] #ot-bg-theme-layer {
+      display: block;
+    }
+    #ot-bg-theme-layer img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center bottom;
+      display: block;
+    }
+    html[data-bg-theme] #omnitask-app-shell {
+      background-color: transparent !important;
+      position: relative;
+    }
+    html[data-bg-theme] #omnitask-app-shell > *:not(#ot-bg-theme-layer) {
+      position: relative;
+      z-index: 1;
+    }
+    html[data-bg-theme] main,
+    html[data-bg-theme] #view-calendar,
+    html[data-bg-theme] #view-year {
+      background-color: transparent !important;
+    }
+    /* Calendario integrado directamente sobre la ilustración */
+    html[data-bg-theme] #calendar-grid {
+      background-color: rgba(15, 23, 42, 0.14) !important;
+      border-color: rgba(148, 163, 184, 0.28) !important;
+    }
+    html[data-bg-theme].theme-light #calendar-grid {
+      background-color: rgba(255, 255, 255, 0.14) !important;
+      border-color: rgba(100, 116, 139, 0.26) !important;
+    }
+    html[data-bg-theme] #calendar-grid > div {
+      background-color: rgba(15, 23, 42, 0.22) !important;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+    }
+    html[data-bg-theme].theme-light #calendar-grid > div {
+      background-color: rgba(255, 255, 255, 0.20) !important;
+      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.92);
+    }
+    html[data-bg-theme] #weekdays-header {
+      background-color: rgba(15, 23, 42, 0.42) !important;
+      backdrop-filter: blur(6px);
+    }
+    html[data-bg-theme].theme-light #weekdays-header {
+      background-color: rgba(255, 255, 255, 0.48) !important;
+      backdrop-filter: blur(6px);
+    }
+    html[data-bg-theme] #app-top-bar,
+    html[data-bg-theme] #omnitask-app-shell > nav,
+    html[data-bg-theme] #omnitask-app-shell .bg-slate-900,
+    html[data-bg-theme] #omnitask-app-shell .bg-slate-950,
+    html[data-bg-theme] #omnitask-app-shell .bg-\[\#1e293b\],
+    html[data-bg-theme] #omnitask-app-shell .bg-\[\#151d2a\] {
+      background-color: rgba(15, 23, 42, 0.68) !important;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    html[data-bg-theme].theme-light #app-top-bar,
+    html[data-bg-theme].theme-light #omnitask-app-shell > nav,
+    html[data-bg-theme].theme-light #omnitask-app-shell .bg-slate-900,
+    html[data-bg-theme].theme-light #omnitask-app-shell .bg-slate-950,
+    html[data-bg-theme].theme-light #omnitask-app-shell .bg-\[\#1e293b\],
+    html[data-bg-theme].theme-light #omnitask-app-shell .bg-\[\#151d2a\] {
+      background-color: rgba(255, 255, 255, 0.68) !important;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    #ot-bg-theme-grid .ot-theme-selected {
+      border-color: #22d3ee !important;
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.45) !important;
+    }
   </style>
 
   <!-- PWA Meta Tags -->
@@ -846,6 +928,7 @@
 
   <!-- APP CONTAINER -->
   <div id="omnitask-app-shell" class="max-w-3xl w-full mx-auto flex-1 flex flex-col shadow-2xl bg-slate-900 border-x border-slate-800 relative">
+    <div id="ot-bg-theme-layer" aria-hidden="true"><img id="ot-bg-theme-img" src="" alt="" /></div>
     
     <!-- TOP BAR CONTROL -->
     <div id="app-top-bar" class="bg-slate-950 border-b border-slate-800 px-3 py-2.5 flex items-center justify-between text-xs">
@@ -3662,6 +3745,18 @@
           </div>
         </div>
 
+        <!-- 3A-BIS. TEMAS ILUSTRADOS (v1.1.68) -->
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-100">🎨 Temas a tu gusto</div>
+              <div class="text-[10px] text-slate-400">Fondo ilustrado combinado con tu calendario (sin cambiar tu diseño)</div>
+            </div>
+            <span id="ot-bg-theme-active-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-cyan-300 border border-slate-700 shrink-0">Clásico</span>
+          </div>
+          <div id="ot-bg-theme-grid" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
+        </div>
+
         <!-- 3B. RESUMEN SEMANAL (v1.1.17) -->
         <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
@@ -3698,7 +3793,7 @@
             <i class="fa-solid fa-triangle-exclamation"></i> Borrar Todos los Datos
           </button>
           <button type="button" id="settings-version-tap-btn" onclick="handleVersionSecretTap()" class="w-full py-1.5 text-[10px] font-semibold text-slate-500 hover:text-slate-300 text-center select-none">
-            OmniTask v1.1.67 · Toca 5 veces para modo prueba
+            OmniTask v1.1.68 · Toca 5 veces para modo prueba
           </button>
         </div>
 
@@ -4242,6 +4337,77 @@
       appTheme = mode === 'light' ? 'light' : 'dark';
       try { localStorage.setItem('cal_app_theme', appTheme); } catch (e) {}
       applyAppTheme();
+    // === TEMAS ILUSTRADOS (v1.1.68) ===
+    const STORAGE_KEY_BG_THEME = 'cal_bg_theme_v1';
+    const OMNITASK_BG_THEMES = [
+      { id: 'default', name: 'Clásico', mode: null, free: true, img: '' },
+      { id: 'cerezos', name: 'Cerezos', mode: 'light', free: true, img: './themes/cerezos.webp' },
+      { id: 'noche', name: 'Noche', mode: 'dark', free: true, img: './themes/noche.webp' },
+      { id: 'aurora', name: 'Aurora', mode: 'dark', free: true, img: './themes/aurora.webp' },
+      { id: 'osito', name: 'Osito Pastel', mode: 'light', free: false, img: './themes/osito.webp' },
+      { id: 'montanas', name: 'Montañas', mode: 'dark', free: false, img: './themes/montanas.webp' },
+      { id: 'gatito', name: 'Gatito', mode: 'light', free: false, img: './themes/gatito.webp' },
+      { id: 'bosque', name: 'Bosque', mode: 'dark', free: false, img: './themes/bosque.webp' },
+      { id: 'oceano', name: 'Océano Coral', mode: 'light', free: false, img: './themes/oceano.webp' },
+      { id: 'cafe', name: 'Café Tarde', mode: 'light', free: false, img: './themes/cafe.webp' },
+      { id: 'lavanda', name: 'Lavanda', mode: 'light', free: false, img: './themes/lavanda.webp' }
+    ];
+    let activeBgTheme = readStoredValue(STORAGE_KEY_BG_THEME, 'default') || 'default';
+    function applyBgTheme(skipModeSync = false) {
+      const themeObj = OMNITASK_BG_THEMES.find(t => t.id === activeBgTheme) || OMNITASK_BG_THEMES[0];
+      const imgEl = document.getElementById('ot-bg-theme-img');
+      if (themeObj.id === 'default' || !themeObj.img) {
+        document.documentElement.removeAttribute('data-bg-theme');
+        if (imgEl) imgEl.removeAttribute('src');
+      } else {
+        document.documentElement.setAttribute('data-bg-theme', themeObj.id);
+        if (imgEl) imgEl.setAttribute('src', themeObj.img);
+        if (!skipModeSync && themeObj.mode && appTheme !== themeObj.mode) {
+          setAppTheme(themeObj.mode);
+        }
+      }
+      const badge = document.getElementById('ot-bg-theme-active-badge');
+      if (badge) badge.textContent = themeObj.name;
+      renderBgThemePicker();
+    }
+    function selectBgTheme(themeId) {
+      const themeObj = OMNITASK_BG_THEMES.find(t => t.id === themeId);
+      if (!themeObj) return;
+      if (!themeObj.free && typeof PREMIUM_ENFORCED !== 'undefined' && PREMIUM_ENFORCED) {
+        const hasPro = typeof hasPaidOrTrialProAccess === 'function' && hasPaidOrTrialProAccess();
+        if (!hasPro) {
+          if (typeof openPremiumPaywall === 'function') openPremiumPaywall('themes');
+          return;
+        }
+      }
+      activeBgTheme = themeObj.id;
+      try { localStorage.setItem(STORAGE_KEY_BG_THEME, activeBgTheme); } catch (e) {}
+      applyBgTheme(false);
+    }
+    function renderBgThemePicker() {
+      const grid = document.getElementById('ot-bg-theme-grid');
+      if (!grid) return;
+      const hasPro = (typeof PREMIUM_ENFORCED === 'undefined' || !PREMIUM_ENFORCED) || (typeof hasPaidOrTrialProAccess === 'function' && hasPaidOrTrialProAccess());
+      grid.innerHTML = OMNITASK_BG_THEMES.map(t => {
+        const isSel = t.id === activeBgTheme;
+        const locked = !t.free && !hasPro;
+        const previewHtml = t.img
+          ? `<img src="${t.img}" alt="${t.name}" class="w-full h-14 object-cover object-bottom" loading="lazy" />`
+          : `<div class="w-full h-14 bg-gradient-to-br from-slate-800 to-slate-950 flex items-center justify-center text-base">🌙</div>`;
+        return `
+          <button type="button" onclick="selectBgTheme('${t.id}')"
+            class="relative rounded-xl overflow-hidden border text-left transition ${isSel ? 'ot-theme-selected border-cyan-400' : 'border-slate-700 hover:border-slate-500'}">
+            ${previewHtml}
+            <div class="px-1.5 py-1 bg-slate-950/85 text-[10px] font-semibold text-slate-100 truncate flex items-center justify-between gap-1">
+              <span class="truncate">${t.name}</span>
+              ${locked ? '<span class="text-amber-300 shrink-0">🔒</span>' : (t.free ? '' : '<span class="text-emerald-300 shrink-0">★</span>')}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+    applyBgTheme(true);
+
       if (typeof renderShiftStatistics === 'function') {
         try { renderShiftStatistics(); } catch (e) {}
       }
@@ -23094,7 +23260,7 @@
   <script>
     // Verificador automático de nuevas actualizaciones en Play Store (vía version.json en GitHub Pages)
     (function () {
-      const OMNITASK_APP_VERSION = '1.1.67';
+      const OMNITASK_APP_VERSION = '1.1.68';
       const VERSION_CHECK_URL = 'https://vorax2009.github.io/mi-calendario/version.json';
       const PLAY_STORE_WEB_URL = 'https://play.google.com/store/apps/details?id=cl.vorax2009.micalendario';
       const PLAY_STORE_MARKET_URL = 'market://details?id=cl.vorax2009.micalendario';
