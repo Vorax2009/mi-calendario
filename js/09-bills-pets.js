@@ -61,7 +61,8 @@
         else switchView(s, true);
       };
       window.openCareHub = function () {
-        window.setCareSubTab('meds');
+        const first = ['meds', 'baby', 'pets'].find(k => typeof window.isSubTabVisible !== 'function' || window.isSubTabVisible(k)) || 'meds';
+        window.setCareSubTab(first);
       };
 
       window._activeMaintFinanceSubTab = 'turns';
@@ -103,7 +104,8 @@
         if (s === 'bills' && typeof renderBillsView === 'function') renderBillsView();
       };
       window.openMaintFinanceHub = function () {
-        window.setMaintFinanceSubTab('turns');
+        const first = ['turns', 'bills', 'vehicles'].find(k => typeof window.isSubTabVisible !== 'function' || window.isSubTabVisible(k)) || 'turns';
+        window.setMaintFinanceSubTab(first);
       };
       window.setBillsFilter = function (f) {
         currentBillsFilter = f;
@@ -297,21 +299,23 @@
         const bar = document.getElementById('pets-selector-bar');
         const box = document.getElementById('pets-active-container');
         if (!bar || !box) return;
+        const setBoxHtml = (h) => { if (box._lastOtHtml !== h) { box._lastOtHtml = h; box.innerHTML = h; } };
         
         if (list.length === 0) {
           bar.innerHTML = '';
           bar.classList.add('hidden');
-          box.innerHTML = `
+          setBoxHtml(`
             <div class="bg-[#1e2733] border border-slate-700/60 rounded-2xl p-6 text-center space-y-3 shadow-xl my-2">
               <div class="text-4xl leading-none">🐾</div>
               <h3 class="text-base font-black text-slate-100">Crea tu perfil de Mascota</h3>
               <p class="text-xs text-slate-300 max-w-xs mx-auto leading-relaxed">Registra vacunas, controles, compra de alimento y gastos veterinarios.</p>
               <button type="button" onclick="openPetProfileModal()" class="mt-1 px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black shadow-lg active:scale-95 transition-all">+ Crear perfil de Mascota</button>
             </div>
-          `;
+          `);
           return;
         }
         const pet = list.find(p => p.id === activePetId) || list[0];
+        if (pet) activePetId = pet.id;
         const events = Array.isArray(pet.events) ? pet.events : [];
         const pendingCnt = events.filter(e => !e.done).length;
         const doneCnt = events.filter(e => !!e.done).length;
@@ -323,7 +327,7 @@
         const petSubTab = window._otPetSubTab === 'stats' ? 'stats' : 'events';
         const sorted = [...events].sort((a, b) => Number(!!a.done) - Number(!!b.done) || String(a.date || '').localeCompare(String(b.date || '')));
 
-        box.innerHTML = `
+        setBoxHtml(`
           <div class="bg-[#1e2733] border border-slate-700/60 rounded-2xl p-3.5 shadow-lg space-y-3">
             <div class="flex items-start justify-between gap-2.5">
               <div class="flex items-start gap-3 min-w-0 flex-1">
@@ -424,7 +428,7 @@
                 </div>`;
             }).join('')}
             </div>
-          </div>`}`;
+          </div>`}`);
       };
 
       window.openPetProfileModal = function (editId) {
@@ -509,6 +513,10 @@
       window.openPetEventModal = function () {
         const m = document.getElementById('pet-event-modal');
         if (!m) return;
+        if (!activePetId) {
+          const _pl = loadPets();
+          if (_pl[0]) activePetId = _pl[0].id;
+        }
         if (!activePetId) { window.openPetProfileModal(); return; }
         document.getElementById('pet-ev-title').value = '';
         document.getElementById('pet-ev-date').value = todayLocalKey();

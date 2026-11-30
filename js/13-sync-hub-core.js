@@ -80,6 +80,12 @@
           });
         }
       };
+      window.getHealthPatientsList = function () {
+        return loadPatientsStore().patients || [];
+      };
+      window.hasCreatedHealthProfile = function () {
+        return hasCreatedHealthProfile(loadPatientsStore());
+      };
       function hasCreatedHealthProfile(s) {
         try {
           if (localStorage.getItem(PATIENTS_KEY)) {
@@ -156,6 +162,12 @@
         const editBtn = document.getElementById('health-btn-edit-profile');
         if (editBtn) editBtn.innerHTML = (active.name && active.name !== 'Paciente 1') ? '<i class="fa-solid fa-pen mr-1"></i>Perfil' : '<i class="fa-solid fa-pen mr-1"></i>Completar Perfil';
         if (delBtn) delBtn.classList.remove('hidden');
+        const cycBtn = document.getElementById('medRegistrationCycle');
+        const hasCycleOn = !!(active && active.cycleConfig && active.cycleConfig.enabled);
+        if (cycBtn) cycBtn.classList.toggle('hidden', !hasCycleOn);
+        if (!hasCycleOn && typeof activeMedRegistration !== 'undefined' && activeMedRegistration === 'cycle' && typeof switchMedRegistration === 'function') {
+          switchMedRegistration('control');
+        }
 
         // Compute 4 Hero KPIs for active patient
         try {
@@ -193,6 +205,19 @@
         if (avEl) avEl.value = active ? (active.avatarId || 'emoji') : 'emoji';
         const showCalEl = document.getElementById('health-patient-show-cal');
         if (showCalEl) showCalEl.checked = active ? (active.showInCalendar !== false) : true;
+        const cc = (active && active.cycleConfig) || {};
+        const cycEnEl = document.getElementById('hp-cycle-enabled');
+        const cycOptsEl = document.getElementById('hp-cycle-opts');
+        if (cycEnEl) cycEnEl.checked = !!cc.enabled;
+        if (cycOptsEl) cycOptsEl.classList.toggle('hidden', !cc.enabled);
+        const cycGoalEl = document.getElementById('hp-cycle-goal');
+        if (cycGoalEl) cycGoalEl.value = cc.goal === 'fertile' ? 'fertile' : 'track';
+        const cycLenEl = document.getElementById('hp-cycle-len');
+        if (cycLenEl) cycLenEl.value = String(cc.cycleLength || 28);
+        const perLenEl = document.getElementById('hp-period-len');
+        if (perLenEl) perLenEl.value = String(cc.periodLength || 5);
+        const cycPrivEl = document.getElementById('hp-cycle-private');
+        if (cycPrivEl) cycPrivEl.checked = cc.privateLocalOnly !== false;
         if (window.renderOmniTaskAvatarPickerGrid) {
           window.renderOmniTaskAvatarPickerGrid('health-patient-avatar-grid', avEl ? avEl.value : 'emoji', 'selectHealthPatientAvatarId');
         }
@@ -224,14 +249,21 @@
         const bloodType = (document.getElementById('health-patient-blood')?.value || '').trim();
         const avatarId = (document.getElementById('health-patient-avatar-id')?.value || 'emoji').trim();
         const showInCalendar = document.getElementById('health-patient-show-cal') ? document.getElementById('health-patient-show-cal').checked : true;
+        const cycleConfig = {
+          enabled: !!(document.getElementById('hp-cycle-enabled') && document.getElementById('hp-cycle-enabled').checked),
+          goal: document.getElementById('hp-cycle-goal')?.value === 'fertile' ? 'fertile' : 'track',
+          cycleLength: Math.min(40, Math.max(21, Number(document.getElementById('hp-cycle-len')?.value) || 28)),
+          periodLength: Math.min(10, Math.max(2, Number(document.getElementById('hp-period-len')?.value) || 5)),
+          privateLocalOnly: document.getElementById('hp-cycle-private') ? document.getElementById('hp-cycle-private').checked : true
+        };
         const s = loadPatientsStore();
         const editId = document.getElementById('health-patient-edit-id').value;
         if (editId) {
           const p = s.patients.find(x => x.id === editId);
-          if (p) { p.name = name; p.emoji = emoji; p.bloodType = bloodType; p.avatarId = avatarId; p.showInCalendar = showInCalendar; p.updatedAt = Date.now(); }
+          if (p) { p.name = name; p.emoji = emoji; p.bloodType = bloodType; p.avatarId = avatarId; p.showInCalendar = showInCalendar; p.cycleConfig = cycleConfig; p.updatedAt = Date.now(); }
         } else {
           const nid = 'pat_' + Date.now();
-          s.patients.push({ id: nid, name, emoji, bloodType, avatarId, showInCalendar, cloudSyncEnabled: false, syncRoomCode: '', updatedAt: Date.now() });
+          s.patients.push({ id: nid, name, emoji, bloodType, avatarId, showInCalendar, cycleConfig, cloudSyncEnabled: false, syncRoomCode: '', updatedAt: Date.now() });
           s.activePatientId = nid;
         }
         if (typeof renderCalendar === 'function') { try { renderCalendar(); } catch (_) {} }

@@ -1,6 +1,6 @@
 // Verificador automático de nuevas actualizaciones en Play Store (vía version.json en GitHub Pages)
     (function () {
-      const OMNITASK_APP_VERSION = '1.1.103';
+      const OMNITASK_APP_VERSION = '1.1.112';
       const VERSION_CHECK_URL = 'https://vorax2009.github.io/mi-calendario/version.json';
       const PLAY_STORE_WEB_URL = 'https://play.google.com/store/apps/details?id=cl.vorax2009.micalendario';
       const PLAY_STORE_MARKET_URL = 'market://details?id=cl.vorax2009.micalendario';
@@ -21,7 +21,7 @@
         if (document.getElementById('omnitask-update-modal')) return;
         const wrap = document.createElement('div');
         wrap.id = 'omnitask-update-modal';
-        wrap.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,0.82);backdrop-filter:blur(4px);';
+        wrap.style.cssText = 'position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,0.88);';
         wrap.innerHTML = `
           <div style="width:100%;max-width:360px;background:#0f172a;border:1px solid rgba(56,189,248,0.35);border-radius:18px;padding:20px;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.6);font-family:Inter,system-ui,sans-serif;">
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">

@@ -328,7 +328,7 @@
       setAppTheme(appTheme === 'light' ? 'dark' : 'light');
     }
     applyAppTheme();
-    // === TEMAS ILUSTRADOS (v1.1.103) ===
+    // === TEMAS ILUSTRADOS (v1.1.112) ===
     const STORAGE_KEY_BG_THEME = 'cal_bg_theme_v1';
     const OMNITASK_BG_THEMES = [
       { id: 'default', name: 'Clásico', mode: null, free: true, img: '' },
@@ -430,50 +430,87 @@
     applyBgOpacity();
     applyBgTheme(true);
 
-    // === AVATARES OFFLINE (v1.1.103) ===
+    // === AVATARES OFFLINE (v1.1.112) ===
     window.OMNITASK_AVATARS = [
-      { id: 'bebe_nina', name: 'Bebé Niña', img: './avatars/bebe_nina.webp' },
-      { id: 'bebe_nino', name: 'Bebé Niño', img: './avatars/bebe_nino.webp' },
-      { id: 'bebe', name: 'Bebé', img: './avatars/bebe.webp' },
-      { id: 'chico', name: 'Chico', img: './avatars/chico.webp' },
-      { id: 'chica', name: 'Chica', img: './avatars/chica.webp' },
-      { id: 'abuela', name: 'Mamá / Abuela', img: './avatars/abuela.webp' },
-      { id: 'abuelo', name: 'Papá / Abuelo', img: './avatars/abuelo.webp' },
-      { id: 'nina', name: 'Niña', img: './avatars/nina.webp' },
-      { id: 'nino', name: 'Niño', img: './avatars/nino.webp' },
-      { id: 'zorro', name: 'Zorro', img: './avatars/zorro.webp' },
-      { id: 'osito', name: 'Osito', img: './avatars/osito.webp' },
-      { id: 'gatito', name: 'Gatito', img: './avatars/gatito.webp' },
-      { id: 'cachorro', name: 'Cachorro', img: './avatars/cachorro.webp' },
-      { id: 'panda', name: 'Panda', img: './avatars/panda.webp' },
-      { id: 'buho', name: 'Búho', img: './avatars/buho.webp' },
-      { id: 'conejito', name: 'Conejito', img: './avatars/conejito.webp' },
-      { id: 'leon', name: 'León', img: './avatars/leon.webp' },
-      { id: 'koala', name: 'Koala', img: './avatars/koala.webp' },
-      { id: 'astronauta', name: 'Astronauta', img: './avatars/astronauta.webp' },
-      { id: 'estrella', name: 'Estrella', img: './avatars/estrella.webp' },
-      { id: 'robot', name: 'Robot', img: './avatars/robot.webp' },
-      { id: 'corona', name: 'Corona', img: './avatars/corona.webp' },
-      { id: 'pug', name: 'Pug', img: './avatars/pug.webp' },
-      { id: 'husky', name: 'Husky', img: './avatars/husky.webp' },
-      { id: 'gato_gris', name: 'Gato Siamés', img: './avatars/gato_gris.webp' },
-      { id: 'gato_negro', name: 'Gato Tuxedo', img: './avatars/gato_negro.webp' },
-      { id: 'loro', name: 'Lorito', img: './avatars/loro.webp' },
-      { id: 'hamster', name: 'Hámster', img: './avatars/hamster.webp' },
-      { id: 'tortuga', name: 'Tortuga', img: './avatars/tortuga.webp' },
-      { id: 'pez', name: 'Pez Dorado', img: './avatars/pez.webp' },
-      { id: 'medico', name: 'Médico', img: './avatars/medico.webp' },
-      { id: 'enfermera', name: 'Enfermera', img: './avatars/enfermera.webp' },
-      { id: 'tens', name: 'TENS / Paramédico', img: './avatars/tens.webp' },
-      { id: 'matrona', name: 'Matrona', img: './avatars/matrona.webp' },
-      { id: 'policia', name: 'Carabinero / Policía', img: './avatars/policia.webp' },
-      { id: 'bombero', name: 'Bombero', img: './avatars/bombero.webp' },
-      { id: 'minero', name: 'Minero/a', img: './avatars/minero.webp' },
-      { id: 'constructor', name: 'Construcción', img: './avatars/constructor.webp' },
-      { id: 'profesor', name: 'Profesor/a', img: './avatars/profesor.webp' },
-      { id: 'chef', name: 'Chef / Cocina', img: './avatars/chef.webp' },
-      { id: 'mecanico', name: 'Mecánico/a', img: './avatars/mecanico.webp' },
-      { id: 'oficina', name: 'Oficina / Ejecutivo', img: './avatars/oficina.webp' }
+      // Bebés (7)
+      { id: 'bebe_nina', cat: 'baby', name: 'Bebé Niña', img: './avatars/bebe_nina.webp' },
+      { id: 'bebe_nino', cat: 'baby', name: 'Bebé Niño', img: './avatars/bebe_nino.webp' },
+      { id: 'bebe', cat: 'baby', name: 'Bebé', img: './avatars/bebe.webp' },
+      { id: 'bebe_durmiendo', cat: 'baby', name: 'Durmiendo', img: './avatars/bebe_durmiendo.webp' },
+      { id: 'bebe_gorrito', cat: 'baby', name: 'Gorrito', img: './avatars/bebe_gorrito.webp' },
+      { id: 'bebe_rizos', cat: 'baby', name: 'Rizos', img: './avatars/bebe_rizos.webp' },
+      { id: 'bebe_lazo', cat: 'baby', name: 'Moñito', img: './avatars/bebe_lazo.webp' },
+      // Personas simples sin oficio (14) - Salud, Finanzas, Vehículos
+      { id: 'papa_adulto', cat: 'simple', name: 'Papá', img: './avatars/papa_adulto.webp' },
+      { id: 'mama_adulta', cat: 'simple', name: 'Mamá', img: './avatars/mama_adulta.webp' },
+      { id: 'papa_joven', cat: 'simple', name: 'Hombre Joven', img: './avatars/papa_joven.webp' },
+      { id: 'mama_joven', cat: 'simple', name: 'Mujer Joven', img: './avatars/mama_joven.webp' },
+      { id: 'joven_m_2', cat: 'simple', name: 'Chico Lentes', img: './avatars/joven_m_2.webp' },
+      { id: 'joven_f_2', cat: 'simple', name: 'Chica Joven', img: './avatars/joven_f_2.webp' },
+      { id: 'chico', cat: 'simple', name: 'Chico', img: './avatars/chico.webp' },
+      { id: 'chica', cat: 'simple', name: 'Chica', img: './avatars/chica.webp' },
+      { id: 'hombre_barba', cat: 'simple', name: 'Hombre Adulto', img: './avatars/hombre_barba.webp' },
+      { id: 'mujer_lentes', cat: 'simple', name: 'Mujer Adulta', img: './avatars/mujer_lentes.webp' },
+      { id: 'abuelo', cat: 'simple', name: 'Abuelo', img: './avatars/abuelo.webp' },
+      { id: 'abuela', cat: 'simple', name: 'Abuela', img: './avatars/abuela.webp' },
+      { id: 'nino', cat: 'simple', name: 'Niño', img: './avatars/nino.webp' },
+      { id: 'nina', cat: 'simple', name: 'Niña', img: './avatars/nina.webp' },
+      // Oficios / Profesiones M y F (33) - Turnos (sin TENS, solo Paramédico/a)
+      { id: 'medico', cat: 'turns', name: 'Médico', img: './avatars/medico.webp' },
+      { id: 'medica', cat: 'turns', name: 'Médica', img: './avatars/medica.webp' },
+      { id: 'enfermero', cat: 'turns', name: 'Enfermero', img: './avatars/enfermero.webp' },
+      { id: 'enfermera', cat: 'turns', name: 'Enfermera', img: './avatars/enfermera.webp' },
+      { id: 'tens', cat: 'turns', name: 'Paramédico', img: './avatars/tens.webp' },
+      { id: 'paramedica', cat: 'turns', name: 'Paramédica', img: './avatars/paramedica.webp' },
+      { id: 'matron', cat: 'turns', name: 'Matrón', img: './avatars/matron.webp' },
+      { id: 'matrona', cat: 'turns', name: 'Matrona', img: './avatars/matrona.webp' },
+      { id: 'policia', cat: 'turns', name: 'Carabinero / Policía', img: './avatars/policia.webp' },
+      { id: 'policia_f', cat: 'turns', name: 'Carabinera / Policía', img: './avatars/policia_f.webp' },
+      { id: 'guardia_m', cat: 'turns', name: 'Guardia (H)', img: './avatars/guardia_m.webp' },
+      { id: 'guardia', cat: 'turns', name: 'Guardia (M)', img: './avatars/guardia.webp' },
+      { id: 'bombero', cat: 'turns', name: 'Bombero', img: './avatars/bombero.webp' },
+      { id: 'bombera', cat: 'turns', name: 'Bombera', img: './avatars/bombera.webp' },
+      { id: 'minero', cat: 'turns', name: 'Minero', img: './avatars/minero.webp' },
+      { id: 'minera', cat: 'turns', name: 'Minera', img: './avatars/minera.webp' },
+      { id: 'constructor', cat: 'turns', name: 'Constructor', img: './avatars/constructor.webp' },
+      { id: 'constructora', cat: 'turns', name: 'Constructora', img: './avatars/constructora.webp' },
+      { id: 'tecnico', cat: 'turns', name: 'Técnico', img: './avatars/tecnico.webp' },
+      { id: 'tecnica', cat: 'turns', name: 'Técnica', img: './avatars/tecnica.webp' },
+      { id: 'mecanico', cat: 'turns', name: 'Mecánico', img: './avatars/mecanico.webp' },
+      { id: 'mecanica', cat: 'turns', name: 'Mecánica', img: './avatars/mecanica.webp' },
+      { id: 'chofer', cat: 'turns', name: 'Chofer (H)', img: './avatars/chofer.webp' },
+      { id: 'chofer_f', cat: 'turns', name: 'Chofer (M)', img: './avatars/chofer_f.webp' },
+      { id: 'profesor_m', cat: 'turns', name: 'Profesor', img: './avatars/profesor_m.webp' },
+      { id: 'profesor', cat: 'turns', name: 'Profesora', img: './avatars/profesor.webp' },
+      { id: 'chef', cat: 'turns', name: 'Chef (H)', img: './avatars/chef.webp' },
+      { id: 'chef_f', cat: 'turns', name: 'Chef (M)', img: './avatars/chef_f.webp' },
+      { id: 'vendedor', cat: 'turns', name: 'Vendedor', img: './avatars/vendedor.webp' },
+      { id: 'vendedora', cat: 'turns', name: 'Vendedora', img: './avatars/vendedora.webp' },
+      { id: 'oficina', cat: 'turns', name: 'Ejecutivo', img: './avatars/oficina.webp' },
+      { id: 'oficina_f', cat: 'turns', name: 'Ejecutiva', img: './avatars/oficina_f.webp' },
+      { id: 'astronauta', cat: 'turns', name: 'Astronauta', img: './avatars/astronauta.webp' },
+      // Mascotas (11)
+      { id: 'pug', cat: 'pets', name: 'Pug', img: './avatars/pug.webp' },
+      { id: 'husky', cat: 'pets', name: 'Husky', img: './avatars/husky.webp' },
+      { id: 'cachorro', cat: 'pets', name: 'Cachorro', img: './avatars/cachorro.webp' },
+      { id: 'gatito', cat: 'pets', name: 'Gatito', img: './avatars/gatito.webp' },
+      { id: 'gato_gris', cat: 'pets', name: 'Gato Siamés', img: './avatars/gato_gris.webp' },
+      { id: 'gato_negro', cat: 'pets', name: 'Gato Tuxedo', img: './avatars/gato_negro.webp' },
+      { id: 'conejito', cat: 'pets', name: 'Conejito', img: './avatars/conejito.webp' },
+      { id: 'loro', cat: 'pets', name: 'Lorito', img: './avatars/loro.webp' },
+      { id: 'hamster', cat: 'pets', name: 'Hámster', img: './avatars/hamster.webp' },
+      { id: 'tortuga', cat: 'pets', name: 'Tortuga', img: './avatars/tortuga.webp' },
+      { id: 'pez', cat: 'pets', name: 'Pez Dorado', img: './avatars/pez.webp' },
+      // Extras (9)
+      { id: 'zorro', cat: 'extra', name: 'Zorro', img: './avatars/zorro.webp' },
+      { id: 'osito', cat: 'extra', name: 'Osito', img: './avatars/osito.webp' },
+      { id: 'panda', cat: 'extra', name: 'Panda', img: './avatars/panda.webp' },
+      { id: 'buho', cat: 'extra', name: 'Búho', img: './avatars/buho.webp' },
+      { id: 'leon', cat: 'extra', name: 'León', img: './avatars/leon.webp' },
+      { id: 'koala', cat: 'extra', name: 'Koala', img: './avatars/koala.webp' },
+      { id: 'estrella', cat: 'extra', name: 'Estrella', img: './avatars/estrella.webp' },
+      { id: 'robot', cat: 'extra', name: 'Robot', img: './avatars/robot.webp' },
+      { id: 'corona', cat: 'extra', name: 'Corona', img: './avatars/corona.webp' }
     ];
     window.getOmniTaskAvatarHtml = function (avatarId, fallbackEmoji = '🧑', px = 22) {
       if (avatarId && avatarId !== 'emoji') {
@@ -497,11 +534,22 @@
       const grid = document.getElementById(gridId);
       if (!grid) return;
       const cur = selectedId || 'emoji';
-      grid.innerHTML = `<button type="button" onclick="${onSelectFnName}('emoji')" class="p-1.5 rounded-xl border text-center transition ${cur === 'emoji' ? 'ot-avatar-selected border-cyan-400' : 'border-slate-700 bg-slate-950/70'}"><div class="w-9 h-9 mx-auto rounded-full bg-slate-800 flex items-center justify-center text-sm">😀</div><div class="text-[9px] text-slate-300 mt-0.5 truncate">Ícono</div></button>` +
-        window.OMNITASK_AVATARS.map(a => `
-          <button type="button" onclick="${onSelectFnName}('${a.id}')" class="p-1.5 rounded-xl border text-center transition ${cur === a.id ? 'ot-avatar-selected border-cyan-400' : 'border-slate-700 bg-slate-950/70'}">
-            <img src="${a.img}" alt="${a.name}" class="w-9 h-9 mx-auto rounded-full object-cover" loading="lazy" />
-            <div class="text-[9px] text-slate-200 mt-0.5 truncate">${a.name}</div>
+      const catByGrid = {
+        'turns-profile-avatar-grid': 'turns',
+        'bt-profile-avatar-grid': 'baby',
+        'pet-profile-avatar-grid': 'pets',
+        'health-patient-avatar-grid': 'simple',
+        'veh-profile-avatar-grid': 'simple',
+        'bills-profile-avatar-grid': 'simple'
+      };
+      const targetCat = catByGrid[gridId] || '';
+      const filteredAvs = targetCat
+        ? window.OMNITASK_AVATARS.filter(a => a.cat === targetCat || a.id === cur)
+        : window.OMNITASK_AVATARS.filter(a => a.cat === 'simple' || a.cat === 'turns' || a.cat === 'extra' || a.id === cur);
+      grid.innerHTML = `<button type="button" onclick="${onSelectFnName}('emoji')" aria-label="Usar ícono" class="p-1.5 rounded-xl border flex items-center justify-center transition ${cur === 'emoji' ? 'ot-avatar-selected border-cyan-400' : 'border-slate-700 bg-slate-950/70'}"><div class="w-11 h-11 rounded-full bg-slate-800 flex items-center justify-center text-base">😀</div></button>` +
+        filteredAvs.map(a => `
+          <button type="button" onclick="${onSelectFnName}('${a.id}')" aria-label="${escapeHtml(a.name)}" class="p-1.5 rounded-xl border flex items-center justify-center transition ${cur === a.id ? 'ot-avatar-selected border-cyan-400' : 'border-slate-700 bg-slate-950/70'}">
+            <img src="${a.img}" alt="${escapeHtml(a.name)}" loading="lazy" class="w-11 h-11 rounded-full object-cover object-top bg-slate-800">
           </button>
         `).join('');
     };
@@ -535,8 +583,9 @@
       renderAll();
     }
     const TAB_VISIBILITY_KEY = 'cal_tab_visibility';
+    const DEFAULT_SUBTAB_VIS = { turns: true, bills: true, vehicles: true, meds: true, baby: true, pets: true };
     let tabVisibility = (() => {
-      const defaults = { vehicles: true, meds: true };
+      const defaults = { vehicles: true, meds: true, subTabs: { ...DEFAULT_SUBTAB_VIS } };
       try {
         const saved = JSON.parse(readStoredValue(TAB_VISIBILITY_KEY, '{}'));
         if (saved && typeof saved === 'object') {
@@ -545,9 +594,17 @@
             delete saved.birthdays;
             try { localStorage.setItem(TAB_VISIBILITY_KEY, JSON.stringify(saved)); } catch(e){}
           }
-          Object.keys(defaults).forEach(key => {
+          ['vehicles', 'meds'].forEach(key => {
             if (typeof saved[key] === 'boolean') defaults[key] = saved[key];
           });
+          if (saved.subTabs && typeof saved.subTabs === 'object') {
+            Object.keys(DEFAULT_SUBTAB_VIS).forEach(sk => {
+              if (typeof saved.subTabs[sk] === 'boolean') defaults.subTabs[sk] = saved.subTabs[sk];
+            });
+          } else {
+            if (defaults.vehicles === false) { defaults.subTabs.turns = false; defaults.subTabs.bills = false; defaults.subTabs.vehicles = false; }
+            if (defaults.meds === false) { defaults.subTabs.meds = false; defaults.subTabs.baby = false; defaults.subTabs.pets = false; }
+          }
         }
       } catch (error) {
         console.warn('No se pudo leer la visibilidad de los menús.', error);
@@ -555,24 +612,61 @@
       return defaults;
     })();
 
+    window.isSubTabVisible = function (subKey) {
+      if (typeof hasFullAccess === 'function' && !hasFullAccess()) return true;
+      const subs = tabVisibility && tabVisibility.subTabs;
+      return !subs || subs[subKey] !== false;
+    };
+
     function isTabVisible(view) {
       if (view === 'birthdays') return true;
       if (typeof hasFullAccess === 'function' && !hasFullAccess()) return true;
+      if (view === 'vehicles') return ['turns', 'bills', 'vehicles'].some(k => window.isSubTabVisible(k));
+      if (view === 'meds') return ['meds', 'baby', 'pets'].some(k => window.isSubTabVisible(k));
       return !Object.prototype.hasOwnProperty.call(tabVisibility, view) || tabVisibility[view] !== false;
     }
+
+    window.toggleSettingsSubTabsPanel = function (group) {
+      const el = document.getElementById(`tab-vis-subs-${group}`);
+      const ch = document.getElementById(`tab-vis-chev-${group}`);
+      if (!el) return;
+      const open = el.classList.toggle('hidden');
+      if (ch) ch.textContent = open ? '▾' : '▴';
+    };
 
     function applyTabVisibility() {
       if (typeof applyNavBarPosition === 'function') applyNavBarPosition();
       if (typeof applyNavFeedbackUI === 'function') applyNavFeedbackUI();
       applyPlanLocks();
-      Object.keys(tabVisibility).forEach(key => {
+      const groups = {
+        vehicles: ['turns', 'bills', 'vehicles'],
+        meds: ['meds', 'baby', 'pets']
+      };
+      Object.keys(groups).forEach(key => {
+        const vis = isTabVisible(key);
         const button = document.getElementById(`tab-${key}-btn`);
-        if (button) button.style.display = isTabVisible(key) ? '' : 'none';
+        if (button) button.style.display = vis ? '' : 'none';
         const toggle = document.getElementById(`tab-visible-${key}`);
-        if (toggle) toggle.checked = isTabVisible(key);
-        const dayButton = document.getElementById(`day-add-${key}-btn`);
-        if (dayButton) dayButton.style.display = isTabVisible(key) ? '' : 'none';
+        if (toggle) toggle.checked = vis;
+        const subKeys = groups[key];
+        const onCount = subKeys.filter(sk => window.isSubTabVisible(sk)).length;
+        const modeLbl = document.getElementById(`tab-vis-mode-${key}`);
+        if (modeLbl) {
+          modeLbl.textContent = onCount === subKeys.length ? 'Todas' : (onCount === 0 ? 'Oculta' : `${onCount} de ${subKeys.length}`);
+        }
+        subKeys.forEach(sk => {
+          const sVis = window.isSubTabVisible(sk);
+          const sb = document.getElementById(`subtab-vis-${sk}`);
+          if (sb) sb.checked = sVis;
+          const btnId = (key === 'vehicles') ? `mf-subtab-${sk}` : `care-subtab-${sk}`;
+          const sBtn = document.getElementById(btnId);
+          if (sBtn) sBtn.style.display = sVis ? '' : 'none';
+        });
       });
+      const tDayBtn = document.getElementById('day-add-turns-btn');
+      if (tDayBtn) tDayBtn.style.display = window.isSubTabVisible('turns') ? '' : 'none';
+      const mDayBtn = document.getElementById('day-add-meds-btn');
+      if (mDayBtn) mDayBtn.style.display = window.isSubTabVisible('meds') ? '' : 'none';
       const dayActions = document.getElementById('day-add-actions');
       if (dayActions) {
         const visibleButtons = Array.from(dayActions.children).filter(child => child.style.display !== 'none').length;
@@ -696,7 +790,11 @@
         if (cb) cb.checked = true;
         return;
       }
-      tabVisibility[key] = visible === true;
+      const v = visible === true;
+      tabVisibility[key] = v;
+      if (!tabVisibility.subTabs) tabVisibility.subTabs = { ...DEFAULT_SUBTAB_VIS };
+      const groupMap = { vehicles: ['turns', 'bills', 'vehicles'], meds: ['meds', 'baby', 'pets'] };
+      (groupMap[key] || []).forEach(sk => { tabVisibility.subTabs[sk] = v; });
       try {
         localStorage.setItem(TAB_VISIBILITY_KEY, JSON.stringify(tabVisibility));
       } catch (error) {
@@ -706,7 +804,22 @@
       applyTabVisibility();
       const dlg = document.querySelector('#settings-modal > [role="dialog"]');
       if (dlg) dlg.scrollTop = 0;
-      if (!tabVisibility[key] && activeView === key) switchView('month');
+      if (!v && (groupMap[key] || []).includes(activeView)) switchView('month');
+    }
+
+    function setSubTabVisibility(group, subKey, visible) {
+      if (typeof requirePremiumFeature === 'function' && !requirePremiumFeature('tabs')) {
+        const sb = document.getElementById(`subtab-vis-${subKey}`);
+        if (sb) sb.checked = true;
+        return;
+      }
+      if (!tabVisibility.subTabs) tabVisibility.subTabs = { ...DEFAULT_SUBTAB_VIS };
+      tabVisibility.subTabs[subKey] = visible === true;
+      const groupMap = { vehicles: ['turns', 'bills', 'vehicles'], meds: ['meds', 'baby', 'pets'] };
+      tabVisibility[group] = (groupMap[group] || []).some(sk => tabVisibility.subTabs[sk] !== false);
+      try { localStorage.setItem(TAB_VISIBILITY_KEY, JSON.stringify(tabVisibility)); } catch (_) {}
+      applyTabVisibility();
+      if (!visible && activeView === subKey) switchView('month');
     }
 
     function readStoredJSON(key, fallback, validator) {
@@ -2476,6 +2589,12 @@
 
     function openHealthRegistrationChooserFromDay() {
       if (typeof requirePremium === 'function' && !requirePremium('meds')) return;
+      if (typeof window.hasCreatedHealthProfile === 'function' && !window.hasCreatedHealthProfile()) {
+        closeDayDetailModal();
+        if (typeof showToast === 'function') showToast('Crea tu perfil primero', 'Configura tu perfil de Salud antes de agregar registros.', 'fa-circle-info', 'text-sky-300');
+        if (typeof openPatientProfileModal === 'function') openPatientProfileModal(true);
+        return;
+      }
       if (!requirePremium('meds')) return;
       const selectedDateKey = formatDateKey(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate());
       openHealthRegistrationChooser(selectedDateKey);
@@ -4309,6 +4428,8 @@
         if (hcAlTime) hcAlTime.value = '08:00';
       }
       document.querySelector('#healthControlModalTitle span').textContent = control ? 'Editar control de salud' : 'Nuevo control de salud';
+      const _editCtrlObj = editingHealthControlId ? healthControls.find(c => c.id === editingHealthControlId) : null;
+      populateHealthPatientSelect('healthControlPatientSelectWrap', 'healthControlPatientSelect', _editCtrlObj && _editCtrlObj.patientId);
       const modal = document.getElementById('healthControlModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -4362,7 +4483,7 @@
         ...(previousControl || {}),
         id: previousControl ? previousControl.id : generateId('control'),
         name: 'Control de salud',
-        patientId: (typeof window.getActiveHealthPatientId === 'function' ? window.getActiveHealthPatientId() : 'pat_1'),
+        patientId: document.getElementById('healthControlPatientSelect')?.value || (typeof window.getActiveHealthPatientId === 'function' ? window.getActiveHealthPatientId() : 'pat_1'),
         person,
         type: types,
         customType: customType,
@@ -4751,6 +4872,27 @@
 
     function switchMedRegistration(tab) {
       const now = new Date();
+      const cycBox = document.getElementById('medSubViewCycle');
+      const cycBtn = document.getElementById('medRegistrationCycle');
+      if (cycBox) cycBox.classList.add('hidden');
+      if (cycBtn) cycBtn.className = cycBtn.classList.contains('hidden')
+        ? 'hidden flex-1 py-2 rounded-lg font-bold text-slate-400 hover:text-slate-200 transition-all'
+        : 'flex-1 py-2 rounded-lg font-bold text-slate-400 hover:text-slate-200 transition-all';
+      if (tab === 'cycle') {
+        activeMedRegistration = 'cycle';
+        document.getElementById('healthControlSubTabs').classList.add('hidden');
+        document.getElementById('medicationSubTabs').classList.add('hidden');
+        ['medSubViewHoy', 'medSubViewStats', 'medSubViewMeds', 'medicationViewToday', 'medicationViewStats'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.classList.add('hidden');
+        });
+        document.getElementById('medRegistrationControl').className = 'flex-1 py-2 rounded-lg font-bold text-slate-400 hover:text-slate-200 transition-all';
+        document.getElementById('medRegistrationMeds').className = 'flex-1 py-2 rounded-lg font-bold text-slate-400 hover:text-slate-200 transition-all';
+        if (cycBtn) cycBtn.className = 'flex-1 py-2 rounded-lg font-bold bg-rose-600 text-white transition-all shadow';
+        if (cycBox) cycBox.classList.remove('hidden');
+        if (typeof window.renderHealthCycleView === 'function') window.renderHealthCycleView();
+        return;
+      }
       if (tab === 'control') {
         if (activeMedRegistration !== 'control') {
           healthControlStatsDate = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -4833,6 +4975,8 @@
     function openMedModal(editId = null, presetDateKey = null) {
       const modal = document.getElementById('medModal');
       const form = document.getElementById('medForm');
+      const _editMObj = editId ? medications.find(m => m.id === editId) : null;
+      populateHealthPatientSelect('medPatientSelectWrap', 'medPatientSelect', _editMObj && _editMObj.patientId);
       form.reset();
       document.getElementById('doseCalcResult').classList.add('hidden');
 
@@ -5020,7 +5164,7 @@
       const alarmEnabled = !!document.getElementById('medAlarmEnabled')?.checked;
       const activePatId = (typeof window.getActiveHealthPatientId === 'function' ? window.getActiveHealthPatientId() : 'pat_1');
       const prevMed = medications.find(m => m.id === id);
-      const newMed = { id, patientId: (prevMed && prevMed.patientId) || activePatId, person, name, doseVal, doseUnit, formType, formKind: inferMedFormKind(formType), calculatedDoseStr, time, frequency, startDate, duration, notes, alarmEnabled };
+      const newMed = { id, patientId: document.getElementById('medPatientSelect')?.value || (prevMed && prevMed.patientId) || activePatId, person, name, doseVal, doseUnit, formType, formKind: inferMedFormKind(formType), calculatedDoseStr, time, frequency, startDate, duration, notes, alarmEnabled };
 
       const existingIndex = medications.findIndex(m => m.id === id);
       if (existingIndex >= 0) {
@@ -7658,6 +7802,7 @@
         document.getElementById('new-note-anniversary-date').value = birthdayDateToInputValue(editNote.anniversaryDate || (isAnniversary ? selectedDateKey : ''));
         
         document.getElementById('is-shift-checkbox').checked = !!editNote.isShift;
+        populateShiftProfileSelect(editNote.shiftProfileId);
         const knownShiftTypes = ['Mañana', 'Tarde', 'Noche', 'Largo'];
         const editTypeVal = editNote.shiftType || 'Mañana';
         const customEditEl = document.getElementById('new-shift-custom-name');
@@ -7735,8 +7880,36 @@
       }
     }
 
+    function populateShiftProfileSelect(selectedId) {
+      const wrap = document.getElementById('shift-profile-select-wrap');
+      const sel = document.getElementById('new-shift-profile-id');
+      if (!wrap || !sel) return;
+      const list = typeof window.getShiftProfilesList === 'function' ? window.getShiftProfilesList() : [];
+      if (list.length === 0) { wrap.classList.add('hidden'); return; }
+      const act = selectedId || (typeof window.getActiveShiftProfileId === 'function' ? window.getActiveShiftProfileId() : 'sp_1');
+      sel.innerHTML = list.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === act ? 'selected' : ''}>${escapeHtml((p.emoji || '🕒') + ' ' + (p.name || 'Turnos'))}</option>`).join('');
+      wrap.classList.remove('hidden');
+    }
+
+    function populateHealthPatientSelect(wrapId, selId, selectedId) {
+      const wrap = document.getElementById(wrapId);
+      const sel = document.getElementById(selId);
+      if (!wrap || !sel) return;
+      const list = typeof window.getHealthPatientsList === 'function' ? window.getHealthPatientsList() : [];
+      if (list.length === 0) { wrap.classList.add('hidden'); return; }
+      const act = selectedId || (typeof window.getActiveHealthPatientId === 'function' ? window.getActiveHealthPatientId() : 'pat_1');
+      sel.innerHTML = list.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === act ? 'selected' : ''}>${escapeHtml((p.emoji || '🧑') + ' ' + (p.name || 'Salud'))}</option>`).join('');
+      wrap.classList.remove('hidden');
+    }
+
     function showCreateShiftFormInModal() {
       if (typeof requirePremium === 'function' && !requirePremium('turns')) return;
+      if (typeof window.hasCreatedShiftProfile === 'function' && !window.hasCreatedShiftProfile()) {
+        closeDayDetailModal();
+        if (typeof showToast === 'function') showToast('Crea tu perfil primero', 'Configura tu perfil de Turnos antes de agregar turnos.', 'fa-circle-info', 'text-purple-300');
+        if (typeof openShiftProfileModal === 'function') openShiftProfileModal(true);
+        return;
+      }
       if (!requirePremium('turns')) return;
       // Primero limpiar y configurar campos antes de llamar a showCreateFormInModal
       hideTitleSuggestions();
@@ -7756,6 +7929,7 @@
       configureNoteTimeControls('');
       if (document.getElementById('is-note-checkbox')) document.getElementById('is-note-checkbox').checked = false;
       document.getElementById('is-shift-checkbox').checked = true;
+      populateShiftProfileSelect();
       document.getElementById('new-shift-type').value = 'Mañana';
       document.getElementById('new-shift-start').value = '08:00';
       document.getElementById('new-shift-end').value = '16:00';
@@ -8834,7 +9008,8 @@
       };
 
       if (isShift) {
-        noteObj.shiftProfileId = (existingNote && existingNote.shiftProfileId)
+        noteObj.shiftProfileId = document.getElementById('new-shift-profile-id')?.value
+          || (existingNote && existingNote.shiftProfileId)
           || (typeof window.getActiveShiftProfileId === 'function' ? window.getActiveShiftProfileId() : 'sp_1');
         noteObj.shiftType = shiftStatus === 'specialPermission' ? noteTitle : (shiftStatusConfig ? shiftStatusConfig.title : resolvedShiftType);
         noteObj.shiftStart = shiftStatusConfig ? '' : document.getElementById('new-shift-start').value;

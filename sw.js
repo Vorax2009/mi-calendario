@@ -1,4 +1,4 @@
-const CACHE_NAME = 'omnitask-pwa-v2026-11-29-v143';
+const CACHE_NAME = 'omnitask-pwa-v2026-11-29-v152';
 const OFFLINE_URL = './index.html';
 const APP_SHELL = [
   './',
@@ -60,6 +60,38 @@ const APP_SHELL = [
   './avatars/chef.webp',
   './avatars/mecanico.webp',
   './avatars/oficina.webp',
+  './avatars/chofer.webp',
+  './avatars/guardia.webp',
+  './avatars/tecnico.webp',
+  './avatars/vendedora.webp',
+  './avatars/bebe_durmiendo.webp',
+  './avatars/bebe_gorrito.webp',
+  './avatars/bebe_rizos.webp',
+  './avatars/bebe_lazo.webp',
+  './avatars/mama_joven.webp',
+  './avatars/papa_joven.webp',
+  './avatars/mujer_lentes.webp',
+  './avatars/hombre_barba.webp',
+  './avatars/medica.webp',
+  './avatars/enfermero.webp',
+  './avatars/paramedica.webp',
+  './avatars/matron.webp',
+  './avatars/policia_f.webp',
+  './avatars/guardia_m.webp',
+  './avatars/bombera.webp',
+  './avatars/chofer_f.webp',
+  './avatars/minera.webp',
+  './avatars/constructora.webp',
+  './avatars/tecnica.webp',
+  './avatars/mecanica.webp',
+  './avatars/profesor_m.webp',
+  './avatars/chef_f.webp',
+  './avatars/vendedor.webp',
+  './avatars/oficina_f.webp',
+  './avatars/papa_adulto.webp',
+  './avatars/mama_adulta.webp',
+  './avatars/joven_m_2.webp',
+  './avatars/joven_f_2.webp',
   './css/omnitask.css',
   './js/01-app-core.js',
   './js/02-baby-tracker.js',
@@ -77,7 +109,8 @@ const APP_SHELL = [
   './js/14-sync-hub-ui.js',
   './js/15-turns-profiles.js',
   './js/16-bills-profiles.js',
-  './js/17-native-motion.js'
+  './js/17-native-motion.js',
+  './js/18-health-cycle.js'
 ];
 
 // Servicios externos que nunca se guardan en caché (Firebase de sincronización y feriados)

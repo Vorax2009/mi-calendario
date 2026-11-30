@@ -35,6 +35,10 @@
         if (typeof renderTurnsView === 'function') renderTurnsView();
       };
 
+      window.getShiftProfilesList = function () {
+        return loadShiftProfilesStore().profiles || [];
+      };
+      window.hasCreatedShiftProfile = hasCreatedShiftProfile;
       function hasCreatedShiftProfile() {
         try { if (localStorage.getItem(SP_KEY)) return true; } catch (_) {}
         try {
