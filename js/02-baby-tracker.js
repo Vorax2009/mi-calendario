@@ -1859,10 +1859,19 @@
             <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-emerald-500/40 shadow-lg space-y-3">
               <div class="flex items-center justify-between flex-wrap gap-2">
                 <div>
-                  <h5 class="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
-                    <i class="fa-solid fa-syringe"></i> Esquema PNI Chile (MINSAL) y Vacunas
-                  </h5>
-                  <p class="text-[10px] text-slate-400">Calendario oficial PNI actualizado (sin Rotavirus; incluye Meningocócica B y VRS). Usa «+ Nueva Vacuna» para vacunas complementarias.</p>
+                  ${(() => {
+                    const _lang = (typeof window.getOmniTaskLang === 'function') ? window.getOmniTaskLang() : 'es';
+                    const _hc = (typeof holidaysCountry !== 'undefined' && holidaysCountry) ? holidaysCountry : (localStorage.getItem('cal_holidays_country') || 'auto');
+                    let _isChile = (_hc === 'CL');
+                    if (_hc === 'auto') {
+                      const _tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { return ''; } })();
+                      _isChile = (_lang === 'es') && /Santiago|Punta_Arenas|Easter/i.test(_tz);
+                    }
+                    if (_lang !== 'es') _isChile = false;
+                    return _isChile
+                      ? `<h5 class="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5"><i class="fa-solid fa-syringe"></i> Esquema PNI Chile (MINSAL) y Vacunas</h5><p class="text-[10px] text-slate-400">Calendario oficial PNI actualizado (sin Rotavirus; incluye Meningocócica B y VRS). Usa «+ Nueva Vacuna» para vacunas complementarias.</p>`
+                      : `<h5 class="text-xs font-black uppercase tracking-wider text-emerald-300 flex items-center gap-1.5"><i class="fa-solid fa-syringe"></i> Esquema Pediátrico de Vacunas (Referencia OMS)</h5><p class="text-[10px] text-slate-400">Calendario pediátrico adaptable por país. Usa «+ Nueva Vacuna» para agregar o ajustar según tu pediatra.</p>`;
+                  })()}
                 </div>
                 <button type="button" onclick="openBabyVaccineQuickModal('${btSelectedDateKey}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold flex items-center gap-1.5 shadow active:scale-95">
                   <i class="fa-solid fa-plus"></i> Nueva Vacuna
@@ -3079,22 +3088,21 @@
                   <label class="block text-[10px] font-semibold text-slate-300 mb-1">Fecha de Nacimiento</label>
                   <input type="date" id="btBirthDateInput" name="birthDate" value="${escapeHtml(btState.profile.birthDate)}" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-400" aria-label="Fecha de nacimiento">
                 </div>
-                <div>
-                  <label class="block text-[10px] font-semibold text-slate-300 mb-1">Avatar</label>
-                  <select name="avatar" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100" aria-label="Avatar">
-                    <option value="👶🎀" ${btState.profile.avatar === '👶🎀' ? 'selected' : ''}>👶🎀 Bebé niña</option>
-                    <option value="👶" ${btState.profile.avatar === '👶' ? 'selected' : ''}>👶 Bebé</option>
-                    <option value="👧" ${btState.profile.avatar === '👧' ? 'selected' : ''}>👧 Niña</option>
-                    <option value="🧒" ${btState.profile.avatar === '🧒' ? 'selected' : ''}>🧒 Niño</option>
-                    <option value="👼" ${btState.profile.avatar === '👼' ? 'selected' : ''}>👼 Angelito</option>
-                    <option value="🌟" ${btState.profile.avatar === '🌟' ? 'selected' : ''}>🌟 Estrellita</option>
+                <div class="hidden">
+                  <select name="avatar" aria-label="Avatar">
+                    <option value="👶🎀" ${btState.profile.avatar === '👶🎀' ? 'selected' : ''}>👶🎀</option>
+                    <option value="👶" ${btState.profile.avatar === '👶' ? 'selected' : ''}>👶</option>
+                    <option value="👧" ${btState.profile.avatar === '👧' ? 'selected' : ''}>👧</option>
+                    <option value="🧒" ${btState.profile.avatar === '🧒' ? 'selected' : ''}>🧒</option>
+                    <option value="👼" ${btState.profile.avatar === '👼' ? 'selected' : ''}>👼</option>
+                    <option value="🌟" ${btState.profile.avatar === '🌟' ? 'selected' : ''}>🌟</option>
                   </select>
                 </div>
                 <div>
                   <label class="block text-[10px] font-semibold text-slate-300 mb-1">Pediatra (opcional)</label>
                   <input type="text" name="pediatrician" value="${escapeHtml(btState.profile.pediatrician)}" placeholder="Nombre del pediatra" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100" aria-label="Nombre del pediatra">
                 </div>
-                <div class="col-span-2">
+                <div>
                   <label class="block text-[10px] font-semibold text-slate-300 mb-1">Grupo Sanguíneo (opcional)</label>
                   <input type="text" name="bloodType" value="${escapeHtml(btState.profile.bloodType)}" placeholder="Ej. O+" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100" aria-label="Grupo sanguíneo">
                 </div>
@@ -4739,7 +4747,7 @@
       }
 
       function openBabyCloudSyncModal() {
-        if (typeof hasPaidOrTrialProAccess === 'function' && !hasPaidOrTrialProAccess()) {
+        if (typeof hasFullAccess === 'function' && !hasFullAccess()) {
           if (typeof openPremiumPaywall === 'function') openPremiumPaywall('cloud_sync');
           return;
         }

@@ -1,5 +1,5 @@
 {
-  "version": "1.1.112",
-  "notes": "Arquitectura modular v1.2.0: CSS unificado en css/omnitask.css y 17 módulos JavaScript independientes en js/.",
+  "version": "1.3.0",
+  "notes": "Arquitectura modular v1.1.177: versión en Ajustes actualizada y contrastes en tema claro para barras de perfiles, Mascotas y nube superior.",
   "playStoreUrl": "https://play.google.com/store/apps/details?id=cl.vorax2009.micalendario"
 }

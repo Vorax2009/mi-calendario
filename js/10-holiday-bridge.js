@@ -24,7 +24,6 @@
 
       window.maybeRequestInAppReview = function () {
         try {
-          if (!(window.OmniTaskNative && typeof window.OmniTaskNative.requestInAppReview === 'function')) return;
           const now = Date.now();
           let first = parseInt(localStorage.getItem(FIRST_OPEN_KEY) || '', 10);
           if (!Number.isFinite(first)) {
@@ -33,16 +32,24 @@
           }
           const opens = (parseInt(localStorage.getItem(OPEN_COUNT_KEY) || '0', 10) || 0) + 1;
           localStorage.setItem(OPEN_COUNT_KEY, String(opens));
+        } catch (_) {}
+      };
 
+      window.triggerInAppReviewAfterWin = function () {
+        try {
+          if (!(window.OmniTaskNative && typeof window.OmniTaskNative.requestInAppReview === 'function')) return;
+          const now = Date.now();
+          const first = parseInt(localStorage.getItem(FIRST_OPEN_KEY) || '', 10) || now;
+          const opens = parseInt(localStorage.getItem(OPEN_COUNT_KEY) || '0', 10) || 0;
           const daysUsed = (now - first) / 86400000;
           const lastPrompt = parseInt(localStorage.getItem(LAST_PROMPT_KEY) || '0', 10) || 0;
           const daysSinceLast = lastPrompt ? (now - lastPrompt) / 86400000 : 999;
 
-          if (daysUsed >= 3 && opens >= 5 && daysSinceLast >= 30) {
+          if (daysUsed >= 1 && opens >= 3 && daysSinceLast >= 30) {
             localStorage.setItem(LAST_PROMPT_KEY, String(now));
             setTimeout(() => {
               try { window.OmniTaskNative.requestInAppReview(); } catch (_) {}
-            }, 3500);
+            }, 1200);
           }
         } catch (_) {}
       };

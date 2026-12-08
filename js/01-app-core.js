@@ -150,24 +150,25 @@
     // ===== PLAN FREE / PREMIUM (MODELO C HÍBRIDO) =====
     // Free siempre: Calendario, Eventos y Notas, Cumpleaños y 1 vehículo.
     // 7 días de prueba gratis -> luego 1 video (+2h, tope 12h) o Pago Único $4.990 CLP.
-    // PREMIUM_ENFORCED = false mantiene la app 100% libre para testers de Prueba cerrada.
-    const PREMIUM_ENFORCED = false;
+    // Modo comercial activo en Producción (7 días gratis + videos recompensados + Play Billing).
+    const PREMIUM_ENFORCED = true;
     const PLAY_BILLING_PRODUCT_ID = 'omnitask_premium_lifetime';
-    const PREMIUM_PRICE_LABEL = '$4.990';
-    const TRIAL_DAYS = 7;
+    let PREMIUM_PRICE_LABEL = (() => { try { return localStorage.getItem('omnitask_play_price_v1') || '$4.990'; } catch (_) { return '$4.990'; } })();
+    const TRIAL_DAYS = 1;
     const TRIAL_MS = TRIAL_DAYS * 24 * 60 * 60 * 1000;
     const VIDEO_REWARD_HOURS = 2;
     const VIDEO_MAX_CAP_HOURS = 12;
     const FREE_VEHICLE_LIMIT = 1;
     const PREMIUM_VIEWS = ['vehicles', 'bills', 'turns', 'meds', 'baby', 'pets'];
     const PREMIUM_VIEW_NAMES = { vehicles: 'Mantenimiento y Finanzas', bills: 'Mantenimiento y Finanzas', turns: 'Turnos', meds: 'Salud y Familia', baby: 'Bebé', pets: 'Mascotas', tabs: 'Pestañas visibles', plan: 'OmniTask Premium' };
-    const PAID_ONLY_FEATURES = ['pdf', 'cloud_sync', 'multi_vehicle', 'multi_pet', 'multi_baby', 'multi_patient', 'multi_turns'];
+    const PAID_ONLY_FEATURES = ['pdf', 'multi_sync', 'multi_vehicle', 'multi_pet', 'multi_baby', 'multi_patient', 'multi_turns'];
     const PREMIUM_FEATURES = {
       tabs: 'Personalizar pestañas visibles',
       turns: 'Turnos',
       meds: 'Salud',
       pdf: 'Reportes en PDF',
-      cloud_sync: 'Sincronización en la Nube',
+      cloud_sync: 'Sincronización en la Nube (1 sala)',
+      multi_sync: 'Salas compartidas ilimitadas',
       multi_vehicle: 'Vehículos ilimitados',
       multi_pet: 'Mascotas ilimitadas',
       multi_baby: 'Bebés ilimitados',
@@ -328,7 +329,7 @@
       setAppTheme(appTheme === 'light' ? 'dark' : 'light');
     }
     applyAppTheme();
-    // === TEMAS ILUSTRADOS (v1.1.112) ===
+    // === TEMAS ILUSTRADOS (v1.1.145) ===
     const STORAGE_KEY_BG_THEME = 'cal_bg_theme_v1';
     const OMNITASK_BG_THEMES = [
       { id: 'default', name: 'Clásico', mode: null, free: true, img: '' },
@@ -430,7 +431,7 @@
     applyBgOpacity();
     applyBgTheme(true);
 
-    // === AVATARES OFFLINE (v1.1.112) ===
+    // === AVATARES OFFLINE (v1.1.145) ===
     window.OMNITASK_AVATARS = [
       // Bebés (7)
       { id: 'bebe_nina', cat: 'baby', name: 'Bebé Niña', img: './avatars/bebe_nina.webp' },
@@ -540,15 +541,45 @@
         'pet-profile-avatar-grid': 'pets',
         'health-patient-avatar-grid': 'simple',
         'veh-profile-avatar-grid': 'simple',
-        'bills-profile-avatar-grid': 'simple'
+        'bills-profile-avatar-grid': 'simple',
+        'fit-profile-avatar-grid': 'simple'
       };
       const targetCat = catByGrid[gridId] || '';
       const filteredAvs = targetCat
         ? window.OMNITASK_AVATARS.filter(a => a.cat === targetCat || a.id === cur)
         : window.OMNITASK_AVATARS.filter(a => a.cat === 'simple' || a.cat === 'turns' || a.cat === 'extra' || a.id === cur);
-      grid.innerHTML = `<button type="button" onclick="${onSelectFnName}('emoji')" aria-label="Usar ícono" class="p-1.5 rounded-xl border flex items-center justify-center transition ${cur === 'emoji' ? 'ot-avatar-selected border-cyan-400' : 'border-slate-700 bg-slate-950/70'}"><div class="w-11 h-11 rounded-full bg-slate-800 flex items-center justify-center text-base">😀</div></button>` +
+
+      const selAv = cur !== 'emoji' ? window.OMNITASK_AVATARS.find(a => a.id === cur) : null;
+      const previewHtml = selAv
+        ? `<img src="${selAv.img}" alt="${escapeHtml(selAv.name)}" class="w-8 h-8 rounded-full object-cover object-top bg-slate-800 shrink-0">`
+        : `<span class="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center text-sm shrink-0">😀</span>`;
+
+      let bar = document.getElementById(`${gridId}-toggle`);
+      if (!bar && grid.parentNode) {
+        bar = document.createElement('button');
+        bar.type = 'button';
+        bar.id = `${gridId}-toggle`;
+        bar.className = 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-700 hover:border-cyan-500/60 text-left transition-all mb-1.5';
+        grid.parentNode.insertBefore(bar, grid);
+      }
+      const wasOpen = grid.dataset.otOpen === '1';
+      grid.classList.toggle('hidden', !wasOpen);
+      if (bar) {
+        const lang = (typeof window.getOmniTaskLang === 'function') ? window.getOmniTaskLang() : 'es';
+        const lbl = lang === 'en' ? 'Choose avatar' : (lang === 'pt' ? 'Escolher avatar' : 'Elegir avatar');
+        bar.innerHTML = `<span class="flex items-center gap-2.5 min-w-0">${previewHtml}<span class="text-xs font-bold text-slate-200 truncate">${lbl}</span></span><span class="text-xs font-bold text-cyan-300 shrink-0">${wasOpen ? '▴' : '▾'}</span>`;
+        bar.onclick = function () {
+          const nextOpen = grid.classList.contains('hidden');
+          grid.dataset.otOpen = nextOpen ? '1' : '0';
+          grid.classList.toggle('hidden', !nextOpen);
+          const chev = bar.lastElementChild;
+          if (chev) chev.textContent = nextOpen ? '▴' : '▾';
+        };
+      }
+
+      grid.innerHTML = `<button type="button" onclick="document.getElementById('${gridId}').dataset.otOpen='0';${onSelectFnName}('emoji')" aria-label="Usar ícono" class="p-1.5 rounded-xl border flex items-center justify-center transition ${cur === 'emoji' ? 'ot-avatar-selected border-cyan-400' : 'border-slate-700 bg-slate-950/70'}"><div class="w-11 h-11 rounded-full bg-slate-800 flex items-center justify-center text-base">😀</div></button>` +
         filteredAvs.map(a => `
-          <button type="button" onclick="${onSelectFnName}('${a.id}')" aria-label="${escapeHtml(a.name)}" class="p-1.5 rounded-xl border flex items-center justify-center transition ${cur === a.id ? 'ot-avatar-selected border-cyan-400' : 'border-slate-700 bg-slate-950/70'}">
+          <button type="button" onclick="document.getElementById('${gridId}').dataset.otOpen='0';${onSelectFnName}('${a.id}')" aria-label="${escapeHtml(a.name)}" class="p-1.5 rounded-xl border flex items-center justify-center transition ${cur === a.id ? 'ot-avatar-selected border-cyan-400' : 'border-slate-700 bg-slate-950/70'}">
             <img src="${a.img}" alt="${escapeHtml(a.name)}" loading="lazy" class="w-11 h-11 rounded-full object-cover object-top bg-slate-800">
           </button>
         `).join('');
@@ -583,7 +614,7 @@
       renderAll();
     }
     const TAB_VISIBILITY_KEY = 'cal_tab_visibility';
-    const DEFAULT_SUBTAB_VIS = { turns: true, bills: true, vehicles: true, meds: true, baby: true, pets: true };
+    const DEFAULT_SUBTAB_VIS = { turns: true, bills: true, vehicles: true, meds: true, baby: true, pets: true, fitness: true };
     let tabVisibility = (() => {
       const defaults = { vehicles: true, meds: true, subTabs: { ...DEFAULT_SUBTAB_VIS } };
       try {
@@ -622,7 +653,7 @@
       if (view === 'birthdays') return true;
       if (typeof hasFullAccess === 'function' && !hasFullAccess()) return true;
       if (view === 'vehicles') return ['turns', 'bills', 'vehicles'].some(k => window.isSubTabVisible(k));
-      if (view === 'meds') return ['meds', 'baby', 'pets'].some(k => window.isSubTabVisible(k));
+      if (view === 'meds') return ['meds', 'baby', 'pets', 'fitness'].some(k => window.isSubTabVisible(k));
       return !Object.prototype.hasOwnProperty.call(tabVisibility, view) || tabVisibility[view] !== false;
     }
 
@@ -640,7 +671,7 @@
       applyPlanLocks();
       const groups = {
         vehicles: ['turns', 'bills', 'vehicles'],
-        meds: ['meds', 'baby', 'pets']
+        meds: ['meds', 'baby', 'pets', 'fitness']
       };
       Object.keys(groups).forEach(key => {
         const vis = isTabVisible(key);
@@ -662,6 +693,10 @@
           const sBtn = document.getElementById(btnId);
           if (sBtn) sBtn.style.display = sVis ? '' : 'none';
         });
+        const subBar = document.getElementById(key === 'vehicles' ? 'mf-subtabs-bar' : 'care-subtabs-bar');
+        if (subBar) {
+          subBar.style.gridTemplateColumns = `repeat(${Math.max(onCount, 1)}, minmax(0, 1fr))`;
+        }
       });
       const tDayBtn = document.getElementById('day-add-turns-btn');
       if (tDayBtn) tDayBtn.style.display = window.isSubTabVisible('turns') ? '' : 'none';
@@ -793,7 +828,7 @@
       const v = visible === true;
       tabVisibility[key] = v;
       if (!tabVisibility.subTabs) tabVisibility.subTabs = { ...DEFAULT_SUBTAB_VIS };
-      const groupMap = { vehicles: ['turns', 'bills', 'vehicles'], meds: ['meds', 'baby', 'pets'] };
+      const groupMap = { vehicles: ['turns', 'bills', 'vehicles'], meds: ['meds', 'baby', 'pets', 'fitness'] };
       (groupMap[key] || []).forEach(sk => { tabVisibility.subTabs[sk] = v; });
       try {
         localStorage.setItem(TAB_VISIBILITY_KEY, JSON.stringify(tabVisibility));
@@ -815,7 +850,7 @@
       }
       if (!tabVisibility.subTabs) tabVisibility.subTabs = { ...DEFAULT_SUBTAB_VIS };
       tabVisibility.subTabs[subKey] = visible === true;
-      const groupMap = { vehicles: ['turns', 'bills', 'vehicles'], meds: ['meds', 'baby', 'pets'] };
+      const groupMap = { vehicles: ['turns', 'bills', 'vehicles'], meds: ['meds', 'baby', 'pets', 'fitness'] };
       tabVisibility[group] = (groupMap[group] || []).some(sk => tabVisibility.subTabs[sk] !== false);
       try { localStorage.setItem(TAB_VISIBILITY_KEY, JSON.stringify(tabVisibility)); } catch (_) {}
       applyTabVisibility();
@@ -1005,7 +1040,7 @@
           if (modalTitle) modalTitle.textContent = isEditing ? "Editar Permiso Especial" : "Nuevo Permiso Especial";
           if (submitLabel) submitLabel.textContent = isEditing ? "Guardar Permiso" : "Guardar e Incluir Permiso";
         }
-      } else {
+      } else if (document.getElementById('is-shift-checkbox')?.checked) {
         if (shiftDateLabel) shiftDateLabel.innerHTML = '<span class="mr-1.5">🕒</span><span>Fecha del turno:</span>';
         if (modalTitle) modalTitle.textContent = isEditing ? "Editar Turno" : "Nuevo Turno";
         if (submitLabel) submitLabel.textContent = isEditing ? "Guardar Turno" : "Guardar e Incluir Turno";
@@ -1322,8 +1357,8 @@
           return;
         }
       }
-      if ((activeView === 'meds' || activeView === 'baby' || activeView === 'pets') && typeof setCareSubTab === 'function') {
-        const careOrder = ['meds', 'baby', 'pets'];
+      if ((activeView === 'meds' || activeView === 'baby' || activeView === 'pets' || activeView === 'fitness') && typeof setCareSubTab === 'function') {
+        const careOrder = ['meds', 'baby', 'pets', 'fitness'];
         const cIdx = careOrder.indexOf(activeView);
         const nextCareIdx = cIdx + direction;
         if (nextCareIdx >= 0 && nextCareIdx < careOrder.length) {
@@ -1559,6 +1594,7 @@
     }
 
     function renderAll() {
+      if (typeof window.applyOmniTaskI18n === 'function') window.applyOmniTaskI18n();
       try { renderTodaySummaryStrip(); } catch (_) {}
       updateTopHeaderLabels();
       try { renderMonthCalendar(); } catch (e) {}
@@ -1708,717 +1744,14 @@
       }
     }
 
-    // ----- Plan Premium: Modelo C Híbrido (7 días + Videos 12h/48h + Pago Único $3.990) -----
-    function isMonetizationEnforced() {
-      if (PREMIUM_ENFORCED) return true;
-      try { return localStorage.getItem(MONETIZATION_TEST_MODE_KEY) === '1'; } catch (_) { return false; }
-    }
-
-    function isLifetimePremium() {
-      try { return localStorage.getItem(PREMIUM_STORAGE_KEY) === '1'; } catch (_) { return false; }
-    }
-
-    function getTrialStartMs() {
-      const now = Date.now();
-      let localTs = 0;
-      try { localTs = parseInt(localStorage.getItem(TRIAL_START_STORAGE_KEY) || '0', 10) || 0; } catch (_) {}
-      try {
-        if (!PREMIUM_ENFORCED && localStorage.getItem(MONETIZATION_TEST_MODE_KEY) === '1' && localStorage.getItem('omnitask_trial_sim_override_v1') === '1' && localTs > 1700000000000) {
-          return localTs;
-        }
-      } catch (_) {}
-      let nativeTs = 0;
-      try {
-        if (window.OmniTaskNative && typeof window.OmniTaskNative.getOrInitTrialStart === 'function') {
-          nativeTs = Number(window.OmniTaskNative.getOrInitTrialStart()) || 0;
-        }
-      } catch (_) {}
-      const candidates = [localTs, nativeTs].filter(t => t > 1700000000000 && t <= now + 86400000);
-      const best = candidates.length ? Math.min(...candidates) : now;
-      try { localStorage.setItem(TRIAL_START_STORAGE_KEY, String(best)); } catch (_) {}
-      try {
-        if (window.OmniTaskNative && typeof window.OmniTaskNative.syncTrialStart === 'function') {
-          window.OmniTaskNative.syncTrialStart(best);
-        }
-      } catch (_) {}
-      return best;
-    }
-
-    function getTrialRemainingMs() {
-      const start = getTrialStartMs();
-      return Math.max(0, (start + TRIAL_MS) - Date.now());
-    }
-
-    function getVideoUnlockUntilMs() {
-      let localTs = 0;
-      try { localTs = parseInt(localStorage.getItem(VIDEO_UNLOCK_STORAGE_KEY) || '0', 10) || 0; } catch (_) {}
-      let nativeTs = 0;
-      try {
-        if (window.OmniTaskNative && typeof window.OmniTaskNative.getVideoUnlockUntil === 'function') {
-          nativeTs = Number(window.OmniTaskNative.getVideoUnlockUntil()) || 0;
-        }
-      } catch (_) {}
-      const best = Math.max(localTs, nativeTs);
-      if (best > localTs) {
-        try { localStorage.setItem(VIDEO_UNLOCK_STORAGE_KEY, String(best)); } catch (_) {}
-      }
-      return best;
-    }
-
-    function saveVideoUnlockUntilMs(ts) {
-      const val = Math.max(0, Math.floor(Number(ts) || 0));
-      try { localStorage.setItem(VIDEO_UNLOCK_STORAGE_KEY, String(val)); } catch (_) {}
-      try {
-        if (window.OmniTaskNative && typeof window.OmniTaskNative.saveVideoUnlockUntil === 'function') {
-          window.OmniTaskNative.saveVideoUnlockUntil(val);
-        }
-      } catch (_) {}
-    }
-
-    function getVideoUnlockRemainingMs() {
-      return Math.max(0, getVideoUnlockUntilMs() - Date.now());
-    }
-
-    function isPremium() {
-      if (!isMonetizationEnforced()) return true;
-      if (isLifetimePremium()) return true;
-      if (getTrialRemainingMs() > 0) return true;
-      if (getVideoUnlockRemainingMs() > 0) return true;
-      return false;
-    }
-
-    function hasPaidOrTrialProAccess() {
-      if (!isMonetizationEnforced()) return true;
-      if (isLifetimePremium()) return true;
-      if (getTrialRemainingMs() > 0) return true;
-      return false;
-    }
-
-    function hasFullAccess() {
-      return isPremium();
-    }
-
-    function canUseView(view) {
-      return !PREMIUM_VIEWS.includes(view) || hasFullAccess();
-    }
-
-    function canUseFeature(feature) {
-      if (PAID_ONLY_FEATURES.includes(feature)) return hasPaidOrTrialProAccess();
-      return !PREMIUM_FEATURES[feature] || hasFullAccess();
-    }
-
-    function requirePremiumFeature(feature) {
-      if (canUseFeature(feature)) return true;
-      openPremiumPaywall(feature);
-      return false;
-    }
-
-    function formatRemainingHours(ms) {
-      if (ms <= 0) return '0h';
-      const totalMins = Math.ceil(ms / 60000);
-      const h = Math.floor(totalMins / 60);
-      const m = totalMins % 60;
-      if (h <= 0) return `${m}m`;
-      return m > 0 ? `${h}h ${m}m` : `${h}h`;
-    }
-
-    function setPremium(value) {
-      try { localStorage.setItem(PREMIUM_STORAGE_KEY, value ? '1' : '0'); } catch (error) {
-        console.warn('No se pudo guardar el plan.', error);
-      }
-      applyPlanLocks();
-      if (!canUseView(activeView)) switchView('month');
-      try { if (typeof syncHolidayUIControls === 'function') syncHolidayUIControls(); renderAll(); } catch (error) {}
-    }
-
-    // Candado anti-reinicio de los 7 días: sincroniza fecha original con hash SHA-256 anónimo en Firebase
-    async function syncAntiReinstallTrialLock() {
-      try {
-        const localStart = getTrialStartMs();
-        let deviceHash = '';
-        if (window.OmniTaskNative && typeof window.OmniTaskNative.getDeviceTrialHash === 'function') {
-          deviceHash = String(window.OmniTaskNative.getDeviceTrialHash() || '').trim();
-        }
-        if (!deviceHash || deviceHash.length < 16) return;
-        const rawTrialUrl = `${OMNITASK_TRIAL_FIREBASE_URL}/trial_devices/${encodeURIComponent(deviceHash)}.json`;
-        const url = typeof window.otFirebaseAuthedUrl === 'function' ? await window.otFirebaseAuthedUrl(rawTrialUrl) : rawTrialUrl;
-        const resp = await fetch(url, { method: 'GET' });
-        if (!resp.ok) return;
-        const remote = await resp.json();
-        const remoteTs = remote && typeof remote.firstSeenMs === 'number' ? remote.firstSeenMs : 0;
-        if (remoteTs > 1700000000000 && remoteTs < localStart) {
-          try { localStorage.setItem(TRIAL_START_STORAGE_KEY, String(remoteTs)); } catch (_) {}
-          try {
-            if (window.OmniTaskNative && typeof window.OmniTaskNative.syncTrialStart === 'function') {
-              window.OmniTaskNative.syncTrialStart(remoteTs);
-            }
-          } catch (_) {}
-          applyPlanLocks();
-        } else if (!remoteTs) {
-          await fetch(url, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ firstSeenMs: localStart, v: OMNITASK_APP_VERSION })
-          });
-        }
-      } catch (_) {
-        // Sin conexión o Firebase no disponible: mantiene el valor local y SharedPreferences
-      }
-    }
-
-    function updatePlanStatusUI() {
-      const enforced = isMonetizationEnforced();
-      const lifetime = isLifetimePremium();
-      const trialMs = getTrialRemainingMs();
-      const videoMs = getVideoUnlockRemainingMs();
-      const videoHoursExact = videoMs / 3600000;
-      const pct = Math.min(100, Math.round((videoHoursExact / VIDEO_MAX_CAP_HOURS) * 100));
-
-      // 1. Píldora superior discreta
-      const pill = document.getElementById('plan-status-pill');
-      const pillText = document.getElementById('plan-status-pill-text');
-      if (pill && pillText) {
-        if (!enforced || lifetime) {
-          pill.classList.add('hidden');
-          pill.classList.remove('flex');
-        } else {
-          pill.classList.remove('hidden');
-          pill.classList.add('flex');
-          if (videoMs > 0) {
-            pillText.textContent = `⏱️ ${formatRemainingHours(videoMs)} +2h`;
-            pill.className = 'flex bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 px-2 py-1 rounded-md font-extrabold text-[10px] transition-all items-center gap-1 active:scale-95';
-          } else if (trialMs > 0) {
-            const daysLeft = Math.max(1, Math.ceil(trialMs / 86400000));
-            pillText.textContent = `🎁 ${daysLeft}d gratis`;
-            pill.className = 'flex bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 px-2 py-1 rounded-md font-extrabold text-[10px] transition-all items-center gap-1 active:scale-95';
-          } else {
-            pillText.textContent = '🔒 Plan Gratis';
-            pill.className = 'flex bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-2 py-1 rounded-md font-extrabold text-[10px] transition-all items-center gap-1 active:scale-95';
-          }
-        }
-      }
-
-      // 1B. Aviso amigable Día 6 (últimas 36h de la prueba gratis)
-      const day6Banner = document.getElementById('trial-day6-banner');
-      if (day6Banner) {
-        let dismissed = false;
-        try { dismissed = localStorage.getItem('omnitask_day6_banner_dismissed') === '1'; } catch (_) {}
-        const showDay6 = enforced && !lifetime && trialMs > 0 && trialMs <= (36 * 3600000) && !dismissed;
-        day6Banner.classList.toggle('hidden', !showDay6);
-        day6Banner.classList.toggle('flex', showDay6);
-      }
-
-      // 2. Tarjeta "Mi Plan" en Ajustes
-      const badge = document.getElementById('settings-plan-badge');
-      const desc = document.getElementById('settings-plan-desc');
-      const barWrap = document.getElementById('settings-video-bar-wrap');
-      const barLbl = document.getElementById('settings-video-hours-label');
-      const barFill = document.getElementById('settings-video-progress');
-      const buyBtn = document.getElementById('settings-buy-premium-btn');
-      const vidBtn = document.getElementById('settings-watch-video-btn');
-      if (badge && desc) {
-        if (!enforced) {
-          badge.textContent = 'Acceso libre (Beta)';
-          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-          desc.textContent = 'Todas las funciones están desbloqueadas durante la etapa de prueba cerrada.';
-          if (barWrap) barWrap.classList.add('hidden');
-          if (buyBtn) buyBtn.classList.add('hidden');
-          if (vidBtn) vidBtn.classList.add('hidden');
-        } else if (lifetime) {
-          badge.textContent = '⭐ Premium Vitalicio';
-          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40';
-          desc.textContent = 'Tienes OmniTask Premium de por vida, sin anuncios y con todos los módulos activos.';
-          if (barWrap) barWrap.classList.add('hidden');
-          if (buyBtn) buyBtn.classList.add('hidden');
-          if (vidBtn) vidBtn.classList.add('hidden');
-        } else {
-          if (buyBtn) buyBtn.classList.remove('hidden');
-          if (vidBtn) {
-            vidBtn.classList.remove('hidden');
-            const atCap = videoMs >= (VIDEO_MAX_CAP_HOURS * 3600000 - 600000);
-            vidBtn.disabled = atCap;
-            vidBtn.textContent = atCap
-              ? '✅ Tope máximo alcanzado (12h acumuladas)'
-              : '🎬 Ver 1 video (+2h gratis · máx. 12h)';
-          }
-          if (barWrap) barWrap.classList.remove('hidden');
-          if (barLbl) barLbl.textContent = `${formatRemainingHours(videoMs)} / ${VIDEO_MAX_CAP_HOURS}h`;
-          if (barFill) barFill.style.width = `${pct}%`;
-
-          if (videoMs > 0) {
-            badge.textContent = `⏱️ ${formatRemainingHours(videoMs)} activos`;
-            badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
-            desc.textContent = 'Acceso completo desbloqueado por videos. Puedes acumular hasta 12 horas o pasar a Premium vitalicio.';
-          } else if (trialMs > 0) {
-            const daysLeft = Math.max(1, Math.ceil(trialMs / 86400000));
-            badge.textContent = `🎁 Prueba: ${daysLeft}d`;
-            badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-            desc.textContent = `Te quedan ${daysLeft} día(s) de prueba gratis con todo desbloqueado. Luego puedes seguir viendo videos (+2h) o pagar ${PREMIUM_PRICE_LABEL} una sola vez.`;
-          } else {
-            badge.textContent = '🔒 Plan Gratis';
-            badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40';
-            desc.textContent = `Tu prueba de 7 días finalizó. Calendario y Eventos y Notas siguen gratis siempre; desbloquea todo con 1 video (+2h) o pago único de ${PREMIUM_PRICE_LABEL}.`;
-          }
-        }
-      }
-
-      // 3. Panel de prueba secreto (si está visible)
-      const testToggle = document.getElementById('monetization-test-toggle');
-      if (testToggle) testToggle.checked = isMonetizationEnforced();
-      const dbg = document.getElementById('monetization-test-debug');
-      if (dbg) {
-        const dLeft = (trialMs / 86400000).toFixed(1);
-        dbg.textContent = `Modo: ${enforced ? 'ACTIVO' : 'OFF'} | Premium: ${lifetime ? 'SÍ' : 'NO'} | Prueba: ${dLeft}d | Video: ${formatRemainingHours(videoMs)}`;
-      }
-    }
-
-    function applyPlanLocks() {
-      const locked = !hasFullAccess();
-      PREMIUM_VIEWS.forEach(view => {
-        const btn = document.getElementById(`tab-${view}-btn`);
-        if (!btn) return;
-        const old = btn.querySelector('.plan-lock-badge');
-        if (old) old.remove();
-        if (locked) {
-          const badge = document.createElement('span');
-          badge.className = 'plan-lock-badge absolute top-1 right-1 text-[9px] leading-none text-amber-300';
-          badge.setAttribute('aria-hidden', 'true');
-          badge.textContent = '🔒';
-          btn.appendChild(badge);
-          btn.setAttribute('aria-label', `${PREMIUM_VIEW_NAMES[view]} (Desbloquear)`);
-        } else {
-          btn.removeAttribute('aria-label');
-        }
-      });
-      document.querySelectorAll('[data-premium-feature]').forEach(el => {
-        const feature = el.getAttribute('data-premium-feature');
-        const old = el.querySelector('.plan-feature-lock');
-        if (old) old.remove();
-        if (!canUseFeature(feature)) {
-          const lock = document.createElement('span');
-          lock.className = 'plan-feature-lock ml-1 text-[10px] leading-none text-amber-300';
-          lock.setAttribute('aria-hidden', 'true');
-          lock.textContent = '🔒';
-          el.appendChild(lock);
-        }
-      });
-      if (typeof tabVisibility === 'object' && tabVisibility) {
-        Object.keys(tabVisibility).forEach(key => {
-          const vis = isTabVisible(key);
-          const button = document.getElementById(`tab-${key}-btn`);
-          if (button) button.style.display = vis ? '' : 'none';
-          const toggle = document.getElementById(`tab-visible-${key}`);
-          if (toggle) toggle.checked = vis;
-          const dayButton = document.getElementById(`day-add-${key}-btn`);
-          if (dayButton) dayButton.style.display = vis ? '' : 'none';
-        });
-      }
-      updatePlanStatusUI();
-    }
-
-    function clearPaywallTeaserBlur() {
-      if (_paywallTeaserView) {
-        const el = document.getElementById(`view-${_paywallTeaserView}`);
-        if (el) el.classList.remove('omnitask-paywall-blur');
-        _paywallTeaserView = null;
-      }
-    }
-
-    function requirePremium(view) {
-      if (canUseView(view)) return true;
-      openPremiumPaywall(view);
-      return false;
-    }
-
-    function openViewOrPaywall(view) {
-      if (canUseView(view)) {
-        switchView(view, true);
-        return;
-      }
-      // Mostrar vista previa difuminada detrás de la tarjeta de desbloqueo
-      _paywallPendingView = view;
-      const _careBarOv = document.getElementById('care-subtabs-bar');
-      if (_careBarOv) _careBarOv.classList.add('hidden');
-      const _mfBarOv = document.getElementById('mf-subtabs-bar');
-      if (_mfBarOv) _mfBarOv.classList.add('hidden');
-      ['view-month', 'view-year', 'view-summary', 'view-turns', 'view-meds', 'view-baby', 'view-vehicles', 'view-bills', 'view-pets'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.classList.add('hidden');
-          el.classList.remove('omnitask-paywall-blur');
-        }
-      });
-      const teaserEl = document.getElementById(`view-${view}`);
-      if (teaserEl) {
-        teaserEl.classList.remove('hidden');
-        teaserEl.classList.add('omnitask-paywall-blur');
-        _paywallTeaserView = view;
-      }
-      openPremiumPaywall(view);
-    }
-
-    // Al entrar a otra pestaña principal, sus sub-menús vuelven al primero de la fila
-    function resetViewSubTabs(view) {
-      try {
-        if (view === 'summary') {
-          notesEventsActiveSubTab = 'events';
-          birthdayFilterTab = 'upcoming';
-          if (document.getElementById('bday-tab-upcoming')) setBirthdayFilterTab('upcoming');
-        } else if (view === 'turns') {
-          const now = new Date();
-          turnsStatsDate = createLocalDate(now.getFullYear(), now.getMonth(), 1);
-          setTurnsSubTab('upcoming');
-          setTurnsStatsMode('month');
-          ['view-turns', 'turns-upcoming-panel', 'turns-list-container', 'turns-stats-panel'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) { el.scrollTop = 0; el.scrollLeft = 0; }
-          });
-        } else if (view === 'meds') {
-          const now = new Date();
-          healthControlStatsDate = new Date(now.getFullYear(), now.getMonth(), 1);
-          medStatsDate = new Date(now.getFullYear(), now.getMonth(), 1);
-          activeHealthControlSubTab = 'hoy';
-          activeMedicationSubTab = 'today';
-          if (typeof setHealthControlStatsMode === 'function') setHealthControlStatsMode('month');
-          if (typeof setMedicationStatsMode === 'function') setMedicationStatsMode('month');
-          switchMedRegistration('control');
-          ['view-meds', 'medSubViewHoy', 'medSubViewStats', 'medSubViewMeds', 'allMedsList', 'medicationViewToday', 'medicationViewStats'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) { el.scrollTop = 0; el.scrollLeft = 0; }
-          });
-        } else if (view === 'baby') {
-          if (typeof window.resetBtAllToFirst === 'function') window.resetBtAllToFirst();
-        }
-      } catch (error) {
-        console.error('No se pudieron reiniciar los sub-menús de', view, error);
-      }
-    }
-
-    function openPremiumPaywall(view) {
-      const modal = document.getElementById('premiumPaywallModal');
-      if (!modal) return;
-      const name = PREMIUM_VIEW_NAMES[view] || PREMIUM_FEATURES[view] || 'OmniTask Premium';
-      const title = document.getElementById('premiumPaywallFeature');
-      const desc = document.getElementById('premiumPaywallDesc');
-      const testBadge = document.getElementById('paywall-test-badge');
-      const vidHoursText = document.getElementById('paywall-video-hours-text');
-      const vidBar = document.getElementById('paywall-video-progress-bar');
-      const vidBtn = document.getElementById('paywallWatchVideoBtn');
-      const trialInfo = document.getElementById('paywall-trial-info');
-
-      if (title) {
-        title.textContent = view === 'plan'
-          ? 'Tu Plan OmniTask'
-          : `Desbloquea ${name}`;
-      }
-      const isPaidOnly = PAID_ONLY_FEATURES.includes(view);
-      const vidBox = document.getElementById('paywall-video-progress-box');
-      if (vidBox) vidBox.classList.toggle('hidden', isPaidOnly);
-      if (vidBtn) vidBtn.classList.toggle('hidden', isPaidOnly);
-      if (desc) {
-        if (view === 'pdf') {
-          desc.innerHTML = 'Los <strong>Reportes PDF con gráficos</strong> son exclusivos del <strong>Pago Único ($4.990)</strong> (también disponibles en tu prueba de 7 días). Incluye perfiles ilimitados, Sync en la Nube y cero anuncios para siempre.';
-        } else if (view === 'cloud_sync') {
-          desc.innerHTML = 'La <strong>Sincronización Familiar en la Nube</strong> (Turnos y Bebé en tiempo real) es exclusiva del <strong>Pago Único ($4.990)</strong>. Paga una sola vez y compártelo sin límites.';
-        } else if (view === 'multi_vehicle' || view === 'multi_pet' || view === 'multi_baby' || view === 'multi_patient' || view === 'multi_turns') {
-          const itemLbl = view === 'multi_vehicle' ? 'vehículos' : (view === 'multi_pet' ? 'mascotas' : (view === 'multi_patient' ? 'pacientes' : (view === 'multi_turns' ? 'perfiles de turnos' : 'bebés')));
-          desc.innerHTML = `Con videos puedes gestionar <strong>1 perfil</strong>. Para agregar <strong>${itemLbl} ilimitados</strong> (además de Reportes PDF, Sync en la Nube y cero anuncios) desbloquea el <strong>Pago Único ($4.990)</strong>.`;
-        } else if (view === 'tabs') {
-          desc.innerHTML = 'Ocultar o mostrar pestañas es parte de <strong>OmniTask Premium</strong>. Desbloquéalo temporalmente con 1 video (+2h) o para siempre con el pago único ($4.990).';
-        } else {
-          desc.innerHTML = 'Con <strong>1 video (+2h)</strong> accedes a Turnos, Finanzas, Salud y hasta <strong>1 vehículo, 1 mascota y 1 bebé</strong>. Con <strong>Pago Único ($4.990)</strong> tienes perfiles ilimitados, <strong>Reportes PDF</strong>, <strong>Sync en la Nube</strong> y cero videos para siempre.';
-        }
-      }
-      if (testBadge) {
-        const isTest = !PREMIUM_ENFORCED && isMonetizationEnforced();
-        testBadge.classList.toggle('hidden', !isTest);
-      }
-      const videoMs = getVideoUnlockRemainingMs();
-      const trialMs = getTrialRemainingMs();
-      const pct = Math.min(100, Math.round(((videoMs / 3600000) / VIDEO_MAX_CAP_HOURS) * 100));
-      if (vidHoursText) vidHoursText.textContent = `${formatRemainingHours(videoMs)} / ${VIDEO_MAX_CAP_HOURS}h`;
-      if (vidBar) vidBar.style.width = `${pct}%`;
-      if (trialInfo) {
-        if (trialMs > 0) {
-          const dLeft = Math.max(1, Math.ceil(trialMs / 86400000));
-          trialInfo.textContent = `Aún tienes ${dLeft} día(s) de prueba gratis. También puedes sumar +2h por video (máx. 12h).`;
-        } else {
-          trialInfo.textContent = 'Cada video corto suma +2 horas de acceso completo (acumulable hasta 12h).';
-        }
-      }
-      if (vidBtn) {
-        const atCap = videoMs >= (VIDEO_MAX_CAP_HOURS * 3600000 - 600000);
-        vidBtn.disabled = atCap;
-        vidBtn.innerHTML = atCap
-          ? '<span>✅ Tope máximo alcanzado (12h)</span>'
-          : '<span>🎬 Ver 1 video (+2 horas gratis)</span>';
-      }
-
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      const closeBtn = document.getElementById('premiumPaywallCloseBtn');
-      if (closeBtn) closeBtn.focus();
-    }
-
-    function closePremiumPaywall(keepCurrentView) {
-      const modal = document.getElementById('premiumPaywallModal');
-      if (modal) {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-      const hadTeaser = !!_paywallTeaserView;
-      clearPaywallTeaserBlur();
-      if (!keepCurrentView && hadTeaser && !hasFullAccess()) {
-        switchView(activeView && canUseView(activeView) ? activeView : 'month');
-      }
-    }
-
-    function grantRewardedVideoHours(hours) {
-      const addMs = (Number(hours) || VIDEO_REWARD_HOURS) * 3600000;
-      const now = Date.now();
-      const current = Math.max(now, getVideoUnlockUntilMs());
-      const cap = now + (VIDEO_MAX_CAP_HOURS * 3600000);
-      const nextUntil = Math.min(cap, current + addMs);
-      saveVideoUnlockUntilMs(nextUntil);
-      applyPlanLocks();
-      const targetView = _paywallPendingView;
-      _paywallPendingView = null;
-      closePremiumPaywall(true);
-      if (targetView && PREMIUM_VIEWS.includes(targetView)) {
-        switchView(targetView, true);
-      }
-      showToast('¡+2 horas desbloqueadas!', `Tienes ${formatRemainingHours(nextUntil - now)} de acceso completo acumulados (máx. 12h).`, 'fa-circle-check', 'text-emerald-400');
-    }
-
-    window.onOmniTaskRewardedAdResult = function(result) {
-      if (!result || typeof result !== 'object') return;
-      if (result.ok) {
-        grantRewardedVideoHours(result.rewardHours || VIDEO_REWARD_HOURS);
-      } else if (result.cancelled) {
-        showToast('Video incompleto', 'Debes ver el video completo para recibir las +2 horas gratis.', 'fa-circle-info', 'text-slate-300');
-      } else {
-        showToast('Video no disponible', result.error || 'No se pudo cargar el anuncio de prueba. Revisa tu conexión.', 'fa-triangle-exclamation', 'text-amber-400');
-      }
-    };
-
-    async function startRewardedVideoUnlock() {
-      const remaining = getVideoUnlockRemainingMs();
-      if (remaining >= (VIDEO_MAX_CAP_HOURS * 3600000 - 600000)) {
-        showToast('Tope de 12h alcanzado', 'Ya tienes el máximo de 12 horas acumuladas.', 'fa-circle-info', 'text-cyan-300');
-        return;
-      }
-      try {
-        if (window.OmniTaskNative && typeof window.OmniTaskNative.showRewardedAd === 'function') {
-          showToast('Cargando video...', 'Preparando anuncio de prueba AdMob (+2h).', 'fa-circle-info', 'text-cyan-300');
-          window.OmniTaskNative.showRewardedAd();
-          return;
-        }
-        // En navegador web/PWA en modo prueba: simulación rápida de 2 segundos
-        if (isMonetizationEnforced()) {
-          showToast('🧪 Video de prueba (Web)', 'Simulando anuncio premiado de 2 segundos...', 'fa-circle-info', 'text-indigo-300');
-          setTimeout(() => {
-            window.onOmniTaskRewardedAdResult({ ok: true, rewardHours: VIDEO_REWARD_HOURS, source: 'web_sim' });
-          }, 2000);
-          return;
-        }
-      } catch (err) {
-        showToast('Error al cargar video', String((err && err.message) || err || ''), 'fa-triangle-exclamation', 'text-amber-400');
-      }
-    }
-
-    window.onOmniTaskBillingResult = function(result) {
-      if (!result || typeof result !== 'object') return;
-      if (result.ok && result.isPremium) {
-        setPremium(true);
-        const targetView = _paywallPendingView;
-        _paywallPendingView = null;
-        closePremiumPaywall(true);
-        if (targetView && PREMIUM_VIEWS.includes(targetView)) {
-          switchView(targetView, true);
-        }
-        showToast('¡OmniTask Premium Activado!', 'Tienes acceso de por vida a Turnos, Salud, Bebé y Vehículos ilimitados sin anuncios.', 'fa-circle-check', 'text-emerald-400');
-      } else if (result.cancelled) {
-        showToast('Compra cancelada', 'No se realizó ningún cobro.', 'fa-circle-info', 'text-slate-300');
-      } else {
-        showToast('Google Play Billing', result.error || 'No se pudo completar la compra. Verifica que el producto exista en Play Console y tu cuenta sea tester de licencia.', 'fa-triangle-exclamation', 'text-amber-400');
-      }
-    };
-
-    async function syncGooglePlayEntitlementOnBoot() {
-      syncAntiReinstallTrialLock();
-      try {
-        if (window.OmniTaskNative && typeof window.OmniTaskNative.checkPremiumStatus === 'function') {
-          window.OmniTaskNative.checkPremiumStatus(PLAY_BILLING_PRODUCT_ID);
-          return;
-        }
-        const capPurchases = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Purchases;
-        if (capPurchases && typeof capPurchases.getCustomerInfo === 'function') {
-          const info = await capPurchases.getCustomerInfo();
-          const entitlements = (info && info.customerInfo && info.customerInfo.entitlements && info.customerInfo.entitlements.active) || {};
-          if (Object.keys(entitlements).length > 0) setPremium(true);
-        }
-      } catch (err) {
-        console.warn('No se pudo consultar el estado de Google Play Billing:', err);
-      }
-    }
-
-    async function startPremiumPurchase() {
-      try {
-        if (window.OmniTaskNative && typeof window.OmniTaskNative.purchasePremium === 'function') {
-          showToast('Conectando con Google Play...', `Cargando producto ${PLAY_BILLING_PRODUCT_ID} (${PREMIUM_PRICE_LABEL}).`, 'fa-circle-info', 'text-amber-300');
-          window.OmniTaskNative.purchasePremium(PLAY_BILLING_PRODUCT_ID);
-          return;
-        }
-        showToast('Disponible en Android (Play Store)', `En el APK Android se abrirá Google Play Billing (${PREMIUM_PRICE_LABEL} pago único). En navegador usa el panel de prueba en Ajustes.`, 'fa-circle-info', 'text-amber-400');
-      } catch (err) {
-        const msg = String((err && err.message) || err || '');
-        if (/cancel/i.test(msg)) {
-          window.onOmniTaskBillingResult({ ok: false, cancelled: true });
-        } else {
-          window.onOmniTaskBillingResult({ ok: false, error: msg });
-        }
-      }
-    }
-
-    async function restorePremiumPurchases() {
-      try {
-        if (window.OmniTaskNative && typeof window.OmniTaskNative.restorePurchases === 'function') {
-          showToast('Verificando compras...', 'Consultando Google Play...', 'fa-arrows-rotate', 'text-sky-300');
-          window.OmniTaskNative.restorePurchases(PLAY_BILLING_PRODUCT_ID);
-          return;
-        }
-        showToast('Restaurar compra', 'La restauración automática funciona en la app instalada desde Google Play.', 'fa-circle-info', 'text-slate-300');
-      } catch (err) {
-        showToast('Error al restaurar', String((err && err.message) || err || ''), 'fa-triangle-exclamation', 'text-amber-400');
-      }
-    }
-
-    // ----- Panel secreto de prueba de monetización (5 toques en la versión) -----
-    function handleVersionSecretTap() {
-      _versionTapCount++;
-      clearTimeout(_versionTapTimer);
-      _versionTapTimer = setTimeout(() => { _versionTapCount = 0; }, 2500);
-      if (_versionTapCount >= 5) {
-        _versionTapCount = 0;
-        const panel = document.getElementById('monetization-test-panel');
-        if (panel) {
-          panel.classList.remove('hidden');
-          panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          updatePlanStatusUI();
-          showToast('🧪 Modo prueba desbloqueado', 'Puedes activar el bloqueo y simular los estados aquí.', 'fa-circle-check', 'text-indigo-300');
-        }
-      }
-    }
-
-    function setMonetizationTestMode(enabled) {
-      try { localStorage.setItem(MONETIZATION_TEST_MODE_KEY, enabled ? '1' : '0'); } catch (_) {}
-      applyPlanLocks();
-      if (!enabled) {
-        try { localStorage.removeItem('omnitask_trial_sim_override_v1'); } catch (_) {}
-        clearPaywallTeaserBlur();
-      } else if (!canUseView(activeView)) {
-        switchView('month');
-      }
-      showToast(
-        enabled ? '🧪 Modo Prueba ACTIVADO' : 'Modo Prueba desactivado',
-        enabled ? 'Ahora ves la experiencia real del Modelo C Híbrido solo en este teléfono.' : 'App de vuelta en acceso libre.',
-        'fa-circle-info',
-        enabled ? 'text-indigo-300' : 'text-slate-300'
-      );
-    }
-
-    function simMonetizationState(action) {
-      if (!isMonetizationEnforced()) {
-        try { localStorage.setItem(MONETIZATION_TEST_MODE_KEY, '1'); } catch (_) {}
-      }
-      if (action === 'trial7') {
-        const now = Date.now();
-        try { localStorage.setItem('omnitask_trial_sim_override_v1', '1'); } catch (_) {}
-        try { localStorage.setItem(TRIAL_START_STORAGE_KEY, String(now)); } catch (_) {}
-        try { localStorage.setItem(PREMIUM_STORAGE_KEY, '0'); } catch (_) {}
-        saveVideoUnlockUntilMs(0);
-        showToast('🧪 Simulación: Prueba 7 días', 'Reloj reiniciado a 7 días gratis.', 'fa-circle-check', 'text-emerald-400');
-      } else if (action === 'expired') {
-        const expiredStart = Date.now() - (TRIAL_MS + 3600000);
-        try { localStorage.setItem('omnitask_trial_sim_override_v1', '1'); } catch (_) {}
-        try { localStorage.setItem(TRIAL_START_STORAGE_KEY, String(expiredStart)); } catch (_) {}
-        try { localStorage.setItem(PREMIUM_STORAGE_KEY, '0'); } catch (_) {}
-        saveVideoUnlockUntilMs(0);
-        showToast('🧪 Simulación: Prueba vencida', 'Turnos, Salud, Bebé y +1 vehículo bloqueados.', 'fa-lock', 'text-rose-300');
-      } else if (action === 'add12h') {
-        grantRewardedVideoHours(VIDEO_REWARD_HOURS);
-        return;
-      } else if (action === 'clearVideo') {
-        saveVideoUnlockUntilMs(0);
-        showToast('🧪 Horas de video limpiadas', 'Horas acumuladas en 0h.', 'fa-circle-info', 'text-slate-300');
-      } else if (action === 'premiumOn') {
-        if (typeof tabVisibility === 'object' && tabVisibility) {
-          Object.keys(tabVisibility).forEach(k => { tabVisibility[k] = true; });
-          try { localStorage.setItem(TAB_VISIBILITY_KEY, JSON.stringify(tabVisibility)); } catch (_) {}
-        }
-        setPremium(true);
-        showToast('🧪 Simulación: Premium ON', 'Acceso vitalicio sin anuncios activo.', 'fa-star', 'text-amber-300');
-        return;
-      } else if (action === 'day6') {
-        const day6Start = Date.now() - (TRIAL_MS - 20 * 3600000);
-        try { localStorage.setItem('omnitask_trial_sim_override_v1', '1'); } catch (_) {}
-        try { localStorage.setItem(TRIAL_START_STORAGE_KEY, String(day6Start)); } catch (_) {}
-        try { localStorage.setItem(PREMIUM_STORAGE_KEY, '0'); } catch (_) {}
-        try { localStorage.removeItem('omnitask_day6_banner_dismissed'); } catch (_) {}
-        saveVideoUnlockUntilMs(0);
-        showToast('🧪 Simulación: Día 6', 'Verás el aviso amigable de último día gratis.', 'fa-circle-info', 'text-amber-300');
-      } else if (action === 'premiumOff') {
-        setPremium(false);
-        showToast('🧪 Simulación: Premium OFF', 'Volviste al estado normal de prueba/videos.', 'fa-circle-info', 'text-slate-300');
-        return;
-      }
-      applyPlanLocks();
-      if (!canUseView(activeView)) switchView('month');
-    }
-
-    function dismissDay6Banner() {
-      try { localStorage.setItem('omnitask_day6_banner_dismissed', '1'); } catch (_) {}
-      const el = document.getElementById('trial-day6-banner');
-      if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
-    }
-
-    function openWelcomeOnboarding(force) {
-      if (!force) {
-        try { if (localStorage.getItem('omnitask_welcome_seen_v1') === '1') return; } catch (_) {}
-      }
-      const modal = document.getElementById('welcome-onboarding-modal');
-      if (!modal) return;
-      const noteEl = document.getElementById('welcome-onboarding-trial-note');
-      if (noteEl) {
-        noteEl.textContent = isMonetizationEnforced()
-          ? '🎁 Acaban de comenzar tus 7 días de prueba gratis con todos los módulos desbloqueados y sin anuncios.'
-          : '🎁 Tienes todos los módulos activos para probar la app a tu ritmo. Tus datos se guardan directo en tu teléfono.';
-      }
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeWelcomeOnboarding() {
-      try { localStorage.setItem('omnitask_welcome_seen_v1', '1'); } catch (_) {}
-      const modal = document.getElementById('welcome-onboarding-modal');
-      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
-    }
-
-    setTimeout(() => {
-      try { openWelcomeOnboarding(false); } catch (_) {}
-    }, 550);
-
-    setInterval(() => {
-      if (isMonetizationEnforced()) {
-        applyPlanLocks();
-      }
-    }, 60000);
+    // Monetización, Paywall, Play Billing y Onboarding movidos a js/22-monetization.js
 
     function switchView(view, resetSubTabs) {
       if (!canUseView(view)) view = 'month';
       const isViewChange = view !== activeView;
       if (resetSubTabs === true && isViewChange) resetViewSubTabs(view);
       if (isViewChange && typeof window !== 'undefined') {
+        try { if (window.OmniTaskNative && typeof window.OmniTaskNative.logAnalyticsEvent === 'function') window.OmniTaskNative.logAnalyticsEvent('omnitask_tab_view', String(view || 'month')); } catch (_) {}
         try { window.scrollTo(0, 0); const _m = document.querySelector('#omnitask-app-shell > main'); if (_m) _m.scrollTop = 0; } catch (_) {}
       }
       if (view === 'bills') {
@@ -2433,12 +1766,12 @@
       }
 
       activeView = view;
-      ['view-month', 'view-year', 'view-summary', 'view-turns', 'view-meds', 'view-baby', 'view-vehicles', 'view-bills', 'view-pets'].forEach(id => {
+      ['view-month', 'view-year', 'view-summary', 'view-turns', 'view-meds', 'view-baby', 'view-vehicles', 'view-bills', 'view-pets', 'view-fitness'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.classList.add('hidden');
       });
 
-      ['tab-calendar', 'tab-summary', 'tab-turns', 'tab-meds', 'tab-baby', 'tab-vehicles', 'tab-bills', 'tab-pets'].forEach(prefix => {
+      ['tab-calendar', 'tab-summary', 'tab-turns', 'tab-meds', 'tab-baby', 'tab-vehicles', 'tab-bills', 'tab-pets', 'tab-fitness'].forEach(prefix => {
         const ind = document.getElementById(`${prefix}-indicator`);
         const btn = document.getElementById(`${prefix}-btn`);
         if (ind) ind.className = "absolute bottom-0 left-0 right-0 h-1 bg-transparent";
@@ -2468,6 +1801,9 @@
       } else if (view === 'pets') {
         activeColorClass = 'ot-text-orange';
         activeBgClass = 'bg-orange-400';
+      } else if (view === 'fitness') {
+        activeColorClass = 'text-teal-400';
+        activeBgClass = 'bg-teal-400';
       }
 
       const activeViewEl = document.getElementById(`view-${view}`);
@@ -2486,10 +1822,12 @@
           else if (typeof renderVehiclesView === 'function') renderVehiclesView();
         } else if (view === 'pets') {
           if (typeof renderPetsView === 'function') renderPetsView();
+        } else if (view === 'fitness') {
+          if (typeof renderFitnessView === 'function') renderFitnessView();
         }
       }
 
-      const isCareView = (view === 'meds' || view === 'baby' || view === 'pets');
+      const isCareView = (view === 'meds' || view === 'baby' || view === 'pets' || view === 'fitness');
       const isMfView = (view === 'turns' || view === 'vehicles' || view === 'bills');
       const careBarEl = document.getElementById('care-subtabs-bar');
       if (careBarEl) careBarEl.classList.toggle('hidden', !isCareView);
@@ -7877,6 +7215,8 @@
         toggleSpecialTypeInput('none');
         selectShiftStatus('regular');
         selectNoteColor('#14B8A6');
+        document.getElementById('modal-title-text').textContent = "Nueva Nota";
+        document.getElementById('form-submit-label').textContent = "Guardar e Incluir Nota";
       }
     }
 
@@ -9649,6 +8989,60 @@
       else renderShiftAgenda();
     }
 
+    
+    window.shareMonthlyShiftSchedule = async function () {
+      try {
+        const refDate = (typeof currentDate !== 'undefined' && currentDate instanceof Date) ? currentDate : new Date();
+        const yr = refDate.getFullYear();
+        const mo = refDate.getMonth();
+        const prefix = `${yr}-${String(mo + 1).padStart(2, '0')}-`;
+        const spId = typeof window.getActiveShiftProfileId === 'function' ? window.getActiveShiftProfileId() : 'sp_1';
+        const profName = (typeof window.getActiveShiftProfileObj === 'function' && window.getActiveShiftProfileObj()?.name) || 'Mis Turnos';
+        const monthNames = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+        const dayNames = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+
+        const rows = [];
+        Object.entries(dayDataMap || {}).forEach(([dk, notes]) => {
+          if (!dk.startsWith(prefix) || !Array.isArray(notes)) return;
+          notes.forEach(n => {
+            if (n && n.isShift && ((n.shiftProfileId || 'sp_1') === spId)) {
+              rows.push({ dk, n });
+            }
+          });
+        });
+        rows.sort((a, b) => a.dk.localeCompare(b.dk));
+
+        if (rows.length === 0) {
+          if (typeof showToast === 'function') showToast('Sin turnos este mes', `Agrega turnos en ${monthNames[mo]} ${yr} para compartirlos.`, 'fa-circle-info', 'text-amber-400');
+          return;
+        }
+
+        const lines = [`📅 *Pauta de Turnos — ${monthNames[mo]} ${yr}* (${profName})`, ''];
+        rows.forEach(({ dk, n }) => {
+          const [y, m, d] = dk.split('-').map(Number);
+          const wd = dayNames[new Date(y, m - 1, d).getDay()];
+          const hrs = (n.startTime && n.endTime) ? ` (${n.startTime}–${n.endTime})` : '';
+          const icon = n.shiftType === 'libre' ? '🌴' : (n.shiftType === 'licencia' ? '🏥' : '🕒');
+          lines.push(`${icon} *${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')} (${wd})*: ${n.title || n.shiftLabel || 'Turno'}${hrs}`);
+        });
+        lines.push('', '📲 Organizado con *OmniTask*: https://play.google.com/store/apps/details?id=cl.vorax2009.micalendario');
+        const text = lines.join('\n');
+
+        if (navigator.share) {
+          await navigator.share({ title: `Turnos ${monthNames[mo]} ${yr}`, text });
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          if (typeof showToast === 'function') showToast('Pauta copiada ✓', 'Lista para pegar en WhatsApp.', 'fa-share-nodes', 'text-purple-300');
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        if (typeof showToast === 'function') showToast('No se pudo compartir', 'Intenta copiar manualmente o revisar permisos.', 'fa-triangle-exclamation', 'text-amber-400');
+      }
+    };
+
     function renderShiftAgenda() {
       const container = document.getElementById('turns-list-container');
       if (!container) return;
@@ -10603,7 +9997,7 @@
           fileName,
           mimeType: 'application/json;charset=utf-8',
           title: 'Respaldo Completo OmniTask',
-          preferShare: false
+          preferShare: !!(window.OmniTaskNative || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()))
         });
         if (res && res.aborted) return;
       }
@@ -13844,6 +13238,7 @@
       if (event) event.preventDefault();
       if (!currentShiftCycleSteps.length) {
         showToast('Secuencia vacía', 'Agrega al menos un día al ciclo antes de generar.', 'fa-triangle-exclamation', 'text-amber-400');
+      if (typeof window.triggerInAppReviewAfterWin === 'function') window.triggerInAppReviewAfterWin();
         return;
       }
       const startVal = document.getElementById('shift-cycle-start-date')?.value || '';

@@ -18,15 +18,62 @@
         if (typeof window.renderVehiclesView === 'function') window.renderVehiclesView();
       };
 
+      function showVehConfirmModal(titleTxt, bodyTxt, onConfirm) {
+        let m = document.getElementById('veh-confirm-modal');
+        if (!m) {
+          m = document.createElement('div');
+          m.id = 'veh-confirm-modal';
+          m.className = 'ot-v117-modal-bg hidden';
+          m.style.cssText = 'position:fixed;inset:0;z-index:95;background:rgba(2,6,23,0.82);align-items:center;justify-content:center;padding:16px;';
+          m.onclick = function (e) { if (e.target === m) { m.classList.add('hidden'); m.style.display = 'none'; } };
+          m.innerHTML = `
+            <div class="ot-v117-card w-full max-w-sm p-4 space-y-3" style="background:#0f172a;border:1px solid #334155;border-radius:16px;box-shadow:0 24px 48px rgba(0,0,0,0.65);">
+              <h3 id="veh-conf-title" class="text-sm font-black text-rose-300"></h3>
+              <p id="veh-conf-body" class="text-xs text-slate-300"></p>
+              <div class="flex gap-2 pt-1">
+                <button type="button" id="veh-conf-cancel" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Cancelar</button>
+                <button type="button" id="veh-conf-ok" class="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow">Eliminar</button>
+              </div>
+            </div>`;
+          document.body.appendChild(m);
+        }
+        document.getElementById('veh-conf-title').textContent = titleTxt;
+        document.getElementById('veh-conf-body').textContent = bodyTxt;
+        document.getElementById('veh-conf-cancel').onclick = () => { m.classList.add('hidden'); m.style.display = 'none'; };
+        document.getElementById('veh-conf-ok').onclick = () => {
+          m.classList.add('hidden'); m.style.display = 'none';
+          if (typeof onConfirm === 'function') onConfirm();
+        };
+        m.classList.remove('hidden');
+        m.style.display = 'flex';
+      }
+
       window.deleteActiveVehicleProfile = function () {
+        const owners = getVehOwners();
+        const actOwn = getActiveVehOwner();
+        if (actOwn && owners.length) {
+          showVehConfirmModal(
+            '🗑️ Eliminar perfil de Vehículos',
+            `¿Seguro que deseas eliminar el perfil "${actOwn.name}"?`,
+            () => {
+              const remaining = owners.filter(o => o.id !== actOwn.id);
+              try {
+                localStorage.setItem(VEH_OWNERS_KEY, JSON.stringify(remaining));
+                localStorage.setItem(VEH_ACTIVE_OWNER_KEY, remaining[0] ? remaining[0].id : '');
+              } catch (_) {}
+              if (typeof window.renderVehiclesView === 'function') window.renderVehiclesView();
+            }
+          );
+          return;
+        }
         const actId = window.getActiveVehicleId();
         if (actId && typeof window.deleteVehicleItem === 'function') window.deleteVehicleItem(actId);
       };
 
       window.openActiveVehicleProfile = function () {
-        const list = loadVehicles();
-        const actId = window.getActiveVehicleId(list);
-        window.openVehicleModal(actId || null);
+        if (typeof window.openVehOwnerProfileModal === 'function') {
+          window.openVehOwnerProfileModal(true);
+        }
       };
 
       function renderVehiclesProfilesBar(list) {
@@ -48,12 +95,43 @@
             }).join('') + `<button type="button" onclick="openVehicleModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-900/80 text-sky-300 border border-sky-500/40 active:scale-95 ml-auto shrink-0">+ Otro vehículo</button>`;
           }
         }
+        const actOwn = getActiveVehOwner();
+        const ownersList = getVehOwners();
+        if (bar && ownersList.length > 0) {
+          if (ownersList.length === 1 && list.length === 0) {
+            bar.classList.add('hidden');
+          } else {
+            bar.classList.remove('hidden');
+            bar.innerHTML = ownersList.map(o => {
+              const isOn = actOwn && o.id === actOwn.id;
+              const avHtml = (o.avatarId && o.avatarId !== 'emoji' && window.getOmniTaskAvatarHtml)
+                ? window.getOmniTaskAvatarHtml(o.avatarId, '🧑', 18) : '<span>🧑</span>';
+              return `<button type="button" onclick="selectVehOwnerProfile(${jsArg(o.id)})" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all active:scale-95 ${isOn ? 'bg-sky-600 text-white shadow' : 'bg-[#1e2733] text-slate-300 border border-slate-700/60'}">${avHtml}<span>${escapeHtml(o.name)}</span></button>`;
+            }).join('') + `<button type="button" onclick="openVehOwnerProfileModal(false)" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-900/80 text-sky-300 border border-sky-500/40 active:scale-95 ml-auto shrink-0">+ Perfil</button>`;
+          }
+        }
+        if (actOwn) {
+          const eEl = document.getElementById('veh-active-emoji');
+          const nEl = document.getElementById('veh-active-name');
+          if (nEl) nEl.textContent = actOwn.name || 'Mis Vehículos';
+          if (eEl) {
+            if (actOwn.avatarId && actOwn.avatarId !== 'emoji' && window.getOmniTaskHeroAvatarHtml) {
+              eEl.innerHTML = window.getOmniTaskHeroAvatarHtml(actOwn.avatarId, '🚗') || '🚗';
+              eEl.style.padding = '0';
+              eEl.style.overflow = 'hidden';
+            } else {
+              eEl.textContent = '🚗';
+              eEl.style.padding = '';
+              eEl.style.overflow = '';
+            }
+          }
+        }
         if (active) {
           const vIcon = active.vehicleType || '🚗';
           const eEl = document.getElementById('veh-active-emoji');
           const nEl = document.getElementById('veh-active-name');
           const sEl = document.getElementById('veh-active-subtitle');
-          if (eEl) {
+          if (eEl && !actOwn) {
             if (active.avatarId && active.avatarId !== 'emoji' && window.getOmniTaskHeroAvatarHtml) {
               eEl.innerHTML = window.getOmniTaskHeroAvatarHtml(active.avatarId, vIcon) || escapeHtml(vIcon);
               eEl.style.padding = '0';
@@ -63,7 +141,7 @@
               eEl.style.padding = '';
             }
           }
-          if (nEl) nEl.textContent = getVehicleDisplayTitle(active) + (active.ownerName ? ` · 👤 ${active.ownerName}` : '');
+          if (nEl && !actOwn) nEl.textContent = getVehicleDisplayTitle(active) + (active.ownerName ? ` · 👤 ${active.ownerName}` : '');
           if (sEl) {
             const parts = [active.plate ? `Patente ${active.plate}` : '', active.year ? `Año ${active.year}` : ''].filter(Boolean);
             sEl.textContent = parts.length ? parts.join(' · ') : 'Rev. Técnica, Permiso, SOAP y Aceite';
@@ -143,6 +221,7 @@
       }
 
       window.autoCalcVehiclePrtFromPlate = function () {
+        try { if (typeof getActiveHolidayCountryCode === "function" && getActiveHolidayCountryCode() !== "CL") return; } catch (_) {}
         const plate = (document.getElementById('veh-plate')?.value || '').trim().toUpperCase();
         const hint = document.getElementById('veh-prt-hint');
         const prtInput = document.getElementById('veh-prt-date');
@@ -160,6 +239,80 @@
         } else if (hint) {
           hint.classList.add('hidden');
         }
+      };
+
+
+      const VEH_OWNERS_KEY = 'omnitask_veh_owners_v1';
+      const VEH_ACTIVE_OWNER_KEY = 'omnitask_veh_active_owner_v1';
+
+      function getVehOwners() {
+        try {
+          const arr = JSON.parse(localStorage.getItem(VEH_OWNERS_KEY) || '[]');
+          if (Array.isArray(arr) && arr.length) return arr;
+        } catch (_) {}
+        const list = loadVehicles();
+        if (list.length) {
+          const def = [{ id: 'vo_1', name: list[0].owner || 'Mis Vehículos', avatarId: list[0].avatarId || 'emoji' }];
+          try { localStorage.setItem(VEH_OWNERS_KEY, JSON.stringify(def)); localStorage.setItem(VEH_ACTIVE_OWNER_KEY, 'vo_1'); } catch (_) {}
+          return def;
+        }
+        return [];
+      }
+      function getActiveVehOwner() {
+        const owners = getVehOwners();
+        if (!owners.length) return null;
+        const aid = localStorage.getItem(VEH_ACTIVE_OWNER_KEY);
+        return owners.find(o => o.id === aid) || owners[0];
+      }
+      window.selectVehOwnerProfile = function (id) {
+        try { localStorage.setItem(VEH_ACTIVE_OWNER_KEY, String(id)); } catch (_) {}
+        if (typeof window.renderVehiclesView === 'function') window.renderVehiclesView();
+      };
+      window.openVehOwnerProfileModal = function (isEdit) {
+        const modal = document.getElementById('veh-owner-profile-modal');
+        if (!modal) return;
+        const act = isEdit ? getActiveVehOwner() : null;
+        document.getElementById('veh-owner-edit-id').value = act ? act.id : '';
+        document.getElementById('veh-owner-modal-title').textContent = act ? '👤 Editar Perfil de Vehículos' : '👤 Nuevo Perfil de Vehículos';
+        document.getElementById('veh-owner-name-input').value = act ? (act.name || '') : '';
+        const avId = (act && act.avatarId) ? act.avatarId : 'emoji';
+        const avInp = document.getElementById('veh-avatar-id');
+        if (avInp) avInp.value = avId;
+        if (typeof window.renderOmniTaskAvatarPickerGrid === 'function') {
+          const g = document.getElementById('veh-profile-avatar-grid');
+          if (g) g.dataset.otOpen = '0';
+          window.renderOmniTaskAvatarPickerGrid('veh-profile-avatar-grid', avId, 'selectVehicleAvatarId');
+        }
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      };
+      window.closeVehOwnerProfileModal = function () {
+        const modal = document.getElementById('veh-owner-profile-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+      window.saveVehOwnerProfile = function (ev) {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        const name = String(document.getElementById('veh-owner-name-input').value || '').trim();
+        if (!name) return;
+        const editId = document.getElementById('veh-owner-edit-id').value;
+        const avId = (document.getElementById('veh-avatar-id') && document.getElementById('veh-avatar-id').value) || 'emoji';
+        const owners = getVehOwners();
+        let savedId = editId;
+        if (editId) {
+          const idx = owners.findIndex(o => o.id === editId);
+          if (idx >= 0) { owners[idx].name = name; owners[idx].avatarId = avId; }
+        } else {
+          savedId = 'vo_' + Date.now().toString(36);
+          owners.push({ id: savedId, name, avatarId: avId });
+        }
+        try {
+          localStorage.setItem(VEH_OWNERS_KEY, JSON.stringify(owners));
+          localStorage.setItem(VEH_ACTIVE_OWNER_KEY, savedId);
+        } catch (_) {}
+        window.closeVehOwnerProfileModal();
+        if (typeof window.renderVehiclesView === 'function') window.renderVehiclesView();
       };
 
       window.openVehicleModal = function (id = null) {
@@ -242,6 +395,23 @@
         else list.push(obj);
         try { localStorage.setItem(ACTIVE_VEH_KEY, id); } catch (_) {}
         saveVehicles(list); if (typeof window.scheduleAutoNativeAlarmsRefresh === 'function') window.scheduleAutoNativeAlarmsRefresh();
+        if (alarmEnabled !== false && window.OmniTaskNative && typeof window.OmniTaskNative.scheduleAlarm === 'function') {
+          try {
+            const [hh, mmAlarm] = String(alarmTime || '09:00').split(':').map(n => parseInt(n, 10) || 0);
+            [['Revisión Técnica', prtDate, 'prt'], ['Permiso de Circulación', permisoDate, 'perm'], ['SOAP', soapDate, 'soap']].forEach(([lbl, iso, tag]) => {
+              if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+              const [yy, mo, dd] = iso.split('-').map(Number);
+              const dayMs = new Date(yy, mo - 1, dd, hh, mmAlarm, 0).getTime();
+              const pre3Ms = dayMs - (3 * 86400000);
+              if (pre3Ms > Date.now()) {
+                window.OmniTaskNative.scheduleAlarm(pre3Ms, `🚗 En 3 días: ${lbl}`, `${name}${plate ? ' (' + plate + ')' : ''} vence el ${iso}.`, `veh_${tag}_pre3_${id}`);
+              }
+              if (dayMs > Date.now()) {
+                window.OmniTaskNative.scheduleAlarm(dayMs, `🚗 Vence hoy: ${lbl}`, `${name}${plate ? ' (' + plate + ')' : ''}.`, `veh_${tag}_day_${id}`);
+              }
+            });
+          } catch (_) {}
+        }
         closeVehicleModal();
         renderVehiclesView();
         refreshCalendarAfterVehicleChange();
@@ -508,20 +678,29 @@
         const statsContainer = document.getElementById('vehicles-stats-container');
         if (!listContainer) return;
         const list = loadVehicles();
+        const vehOwners = getVehOwners();
         const panelVeh = document.getElementById('mf-panel-vehicles');
         if (typeof window.otRenderProfileGate === 'function') {
-          window.otRenderProfileGate(panelVeh, 'vehicles-onboarding-gate', list.length === 0, {
+          window.otRenderProfileGate(panelVeh, 'vehicles-onboarding-gate', vehOwners.length === 0 && list.length === 0, {
             emoji: '🚗',
             title: 'Crea tu perfil de Vehículo',
             desc: 'Controla Revisión Técnica, Permiso de Circulación, SOAP, Cambio de Aceite y estadísticas.',
             btnText: '+ Crear perfil de Vehículo',
             btnClass: 'bg-sky-600 hover:bg-sky-500',
-            onclick: 'openVehicleModal()'
+            onclick: 'openVehOwnerProfileModal(false)'
           });
-          if (list.length === 0) return;
+          if (vehOwners.length === 0 && list.length === 0) return;
         }
         renderVehiclesProfilesBar(list);
 
+        if (vehOwners.length > 0 && list.length === 0) {
+          const actOwn = getActiveVehOwner();
+          const noCarHtml = `<div class="bg-[#1e2733] p-5 rounded-2xl border border-slate-700/70 text-center space-y-2.5"><div class="text-3xl">🚗</div><h4 class="text-sm font-black text-white">${actOwn ? escapeHtml(actOwn.name) : 'Tus vehículos'}</h4><p class="text-xs text-slate-300">Agrega tu auto, SUV o moto para controlar Revisión Técnica, SOAP y aceite.</p><button type="button" onclick="openVehicleModal()" class="px-4 py-2 rounded-xl ot-subtab-cyan text-white text-xs font-black shadow">+ Agregar vehículo</button></div>`;
+          if (upcomingContainer) upcomingContainer.innerHTML = noCarHtml;
+          if (listContainer) listContainer.innerHTML = noCarHtml;
+          if (statsContainer) statsContainer.innerHTML = noCarHtml;
+          return;
+        }
         if (list.length === 0) {
           const emptyHtml = `
             <div class="text-center py-8 text-slate-400 text-xs space-y-2.5 bg-slate-900/50 rounded-2xl border border-slate-800/80 px-4">
@@ -601,7 +780,8 @@
         }
 
         // 2. TAB MIS VEHÍCULOS: Tarjetas compactas desplegables (acordeón)
-        listContainer.innerHTML = list.map(v => {
+        const listHdr = `<div class="flex items-center justify-between gap-2 pb-1"><span class="text-xs font-extrabold text-slate-200">🚗 Mis Vehículos</span><button type="button" onclick="openVehicleModal()" class="px-3 py-1.5 rounded-xl ot-subtab-cyan text-white text-xs font-black shadow active:scale-95">+ Vehículo</button></div>`;
+        listContainer.innerHTML = listHdr + list.map(v => {
           const title = getVehicleDisplayTitle(v);
           const vIcon = v.vehicleType || '🚗';
           const isOpen = window._expandedVehicleIds.has(v.id);

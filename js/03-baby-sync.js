@@ -130,24 +130,40 @@
         requestAnimationFrame(() => { labelScheduled = false; labelIconButtons(); });
       }
 
-      // Soporte nativo y web para botón/gesto "Atrás" en Android APK (cierra el modal activo o vuelve al calendario sin cerrar la app)
+      // Soporte nativo y web para botón/gesto "Atrás" en Android APK (cierra cualquier modal abierto antes de volver al calendario)
       window.handleOmniTaskBackButton = function () {
         try {
-          const paywallEl = document.getElementById('premium-paywall-modal');
-          if (paywallEl && !paywallEl.classList.contains('hidden')) {
-            if (typeof closePremiumPaywallModal === 'function') closePremiumPaywallModal();
-            else paywallEl.classList.add('hidden');
-            return true;
-          }
-          for (const mid of ['pet-event-modal', 'pet-profile-modal', 'bill-modal']) {
+          const overlayChecks = [
+            ['premiumPaywallModal', 'closePremiumPaywallModal'],
+            ['premium-paywall-modal', 'closePremiumPaywallModal'],
+            ['btLiveSleepScreenModal', 'closeBtLiveSleepScreen'],
+            ['ot-weekly-summary-modal', 'closeWeeklySummaryModal'],
+            ['ot-sync-center-modal', 'closeOmniTaskSyncCenter'],
+            ['fitness-profile-modal', 'closeFitnessProfileModal'],
+            ['bills-profile-modal', 'closeBillProfileModal'],
+            ['turns-profile-modal', 'closeShiftProfileModal'],
+            ['baby-profile-modal', 'closeBabyProfileModal'],
+            ['health-patient-modal', 'closePatientProfileModal'],
+            ['vehicle-history-detail-modal', 'closeVehicleHistoryModal'],
+            ['vehicle-complete-modal', 'closeVehicleCompleteModal'],
+            ['veh-owner-profile-modal', 'closeVehOwnerProfileModal'],
+            ['vehicle-form-modal', 'closeVehicleModal'],
+            ['pet-event-modal', 'closePetEventModal'],
+            ['pet-profile-modal', 'closePetProfileModal'],
+            ['bill-modal', 'closeBillModal'],
+            ['welcome-onboarding-modal', 'closeWelcomeOnboarding']
+          ];
+          for (const [mid, closeFn] of overlayChecks) {
             const mel = document.getElementById(mid);
-            if (mel && !mel.classList.contains('hidden')) { mel.classList.add('hidden'); return true; }
-          }
-          const welcomeEl = document.getElementById('welcome-onboarding-modal');
-          if (welcomeEl && !welcomeEl.classList.contains('hidden')) {
-            if (typeof closeWelcomeOnboarding === 'function') closeWelcomeOnboarding();
-            else welcomeEl.classList.add('hidden');
-            return true;
+            if (mel && !mel.classList.contains('hidden')) {
+              if (closeFn && typeof window[closeFn] === 'function') {
+                window[closeFn]();
+              } else {
+                mel.classList.add('hidden');
+                mel.classList.remove('flex');
+              }
+              return true;
+            }
           }
           const modal = topModal();
           if (modal && MODALS[modal.id]) {

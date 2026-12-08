@@ -42,12 +42,13 @@
       const SUBTAB_OFF_CLS = 'py-2.5 px-2 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all text-slate-400 hover:text-slate-200 active:scale-95';
 
       window.updateCareSubTabUI = function (sub) {
-        const s = (sub === 'baby' || sub === 'pets') ? sub : 'meds';
+        const s = (sub === 'baby' || sub === 'pets' || sub === 'fitness') ? sub : 'meds';
         try { localStorage.setItem(CARE_SUBTAB_KEY, s); } catch (_) {}
         const cfg = {
           meds: { id: 'care-subtab-meds', on: 'py-2.5 px-2 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all shadow-md ot-subtab-blue active:scale-95' },
           baby: { id: 'care-subtab-baby', on: 'py-2.5 px-2 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all shadow-md ot-subtab-sky active:scale-95' },
-          pets: { id: 'care-subtab-pets', on: 'py-2.5 px-2 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all shadow-md ot-btn-orange active:scale-95' }
+          pets: { id: 'care-subtab-pets', on: 'py-2.5 px-2 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all shadow-md ot-btn-orange active:scale-95' },
+          fitness: { id: 'care-subtab-fitness', on: 'py-2.5 px-2 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all shadow-md ot-subtab-teal active:scale-95' }
         };
         Object.keys(cfg).forEach(k => {
           const el = document.getElementById(cfg[k].id);
@@ -55,13 +56,13 @@
         });
       };
       window.setCareSubTab = function (sub) {
-        const s = (sub === 'baby' || sub === 'pets') ? sub : 'meds';
+        const s = (sub === 'baby' || sub === 'pets' || sub === 'fitness') ? sub : 'meds';
         try { localStorage.setItem(CARE_SUBTAB_KEY, s); } catch (_) {}
         if (typeof openViewOrPaywall === 'function') openViewOrPaywall(s);
         else switchView(s, true);
       };
       window.openCareHub = function () {
-        const first = ['meds', 'baby', 'pets'].find(k => typeof window.isSubTabVisible !== 'function' || window.isSubTabVisible(k)) || 'meds';
+        const first = ['meds', 'baby', 'pets', 'fitness'].find(k => typeof window.isSubTabVisible !== 'function' || window.isSubTabVisible(k)) || 'meds';
         window.setCareSubTab(first);
       };
 
@@ -222,6 +223,20 @@
           list.push({ id: 'bill_' + Date.now(), profileId: activeBpId, name, amount, due, cat, recurring, shared, paid: false, updatedAt: tsNow });
         }
         saveBills(list);
+        if (window.OmniTaskNative && typeof window.OmniTaskNative.scheduleAlarm === 'function' && /^\d{4}-\d{2}-\d{2}$/.test(due)) {
+          try {
+            const [yy, mm, dd] = due.split('-').map(Number);
+            const dayMs = new Date(yy, mm - 1, dd, 9, 0, 0).getTime();
+            const pre3Ms = dayMs - (3 * 86400000);
+            const amtTxt = amount > 0 ? ` ($${amount.toLocaleString('es-CL')})` : '';
+            if (pre3Ms > Date.now()) {
+              window.OmniTaskNative.scheduleAlarm(pre3Ms, `💸 En 3 días vence: ${name}`, `Recuerda pagar${amtTxt} antes del ${due}.`, `bill_pre3_${tsNow}`);
+            }
+            if (dayMs > Date.now()) {
+              window.OmniTaskNative.scheduleAlarm(dayMs, `💸 Vence hoy: ${name}`, `Último día para pagar${amtTxt}.`, `bill_day_${tsNow}`);
+            }
+          } catch (_) {}
+        }
         window.closeBillModal();
         window.renderBillsView();
         if (typeof showToast === 'function') showToast('Cuenta guardada', name, 'fa-check', 'text-emerald-400');
@@ -564,6 +579,19 @@
           pet.events.push({ id: 'pe_' + tsNow, type, title, date, cost, done: (type === '🥣 Compra de alimento' && date <= todayLocalKey()) });
           pet.updatedAt = tsNow;
           savePets(list);
+          if (window.OmniTaskNative && typeof window.OmniTaskNative.scheduleAlarm === 'function' && !/Compra de alimento/.test(type) && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+            try {
+              const [yy, mm, dd] = date.split('-').map(Number);
+              const dayMs = new Date(yy, mm - 1, dd, 9, 0, 0).getTime();
+              const preMs = dayMs - 86400000;
+              if (preMs > Date.now()) {
+                window.OmniTaskNative.scheduleAlarm(preMs, `🐾 Mañana: ${pet.name}`, `${title} (${type})`, `pet_pre_${tsNow}`);
+              }
+              if (dayMs > Date.now()) {
+                window.OmniTaskNative.scheduleAlarm(dayMs, `🐾 Hoy: ${pet.name}`, `${title} (${type})`, `pet_day_${tsNow}`);
+              }
+            } catch (_) {}
+          }
           if (addFin) {
             if (cost > 0) {
               const bills = loadBills();

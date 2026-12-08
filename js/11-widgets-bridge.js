@@ -1,12 +1,16 @@
 (function () {
-      const VIEW_ORDER = ['month', 'year', 'summary', 'turns', 'vehicles', 'bills', 'meds', 'baby', 'pets'];
+      const VIEW_ORDER = ['month', 'year', 'summary', 'turns', 'vehicles', 'bills', 'meds', 'baby', 'pets', 'fitness'];
       let lastAnimatedView = 'month';
 
       window.playOmniTaskViewMotion = function (targetEl, dir) {
         if (!targetEl) return;
         targetEl.classList.remove('ot-anim-slide-right', 'ot-anim-slide-left', 'ot-anim-fade-up');
-        void targetEl.offsetWidth;
-        targetEl.classList.add(dir > 0 ? 'ot-anim-slide-right' : (dir < 0 ? 'ot-anim-slide-left' : 'ot-anim-fade-up'));
+        const cls = dir > 0 ? 'ot-anim-slide-right' : (dir < 0 ? 'ot-anim-slide-left' : 'ot-anim-fade-up');
+        targetEl.classList.add(cls);
+        clearTimeout(targetEl._otAnimTimer);
+        targetEl._otAnimTimer = setTimeout(() => {
+          targetEl.classList.remove('ot-anim-slide-right', 'ot-anim-slide-left', 'ot-anim-fade-up');
+        }, 180);
       };
 
       // Wrap switchView to apply directional slide automatically

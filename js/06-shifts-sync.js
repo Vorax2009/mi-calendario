@@ -94,7 +94,7 @@
       };
 
       window.openShiftsCloudSyncModal = function () {
-        if (typeof hasPaidOrTrialProAccess === 'function' && !hasPaidOrTrialProAccess()) {
+        if (typeof hasFullAccess === 'function' && !hasFullAccess()) {
           if (typeof openPremiumPaywall === 'function') openPremiumPaywall('cloud_sync');
           return;
         }

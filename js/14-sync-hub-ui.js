@@ -800,7 +800,7 @@
       };
 
       window.openOmniTaskSyncCenter = function () {
-        if (typeof hasPaidOrTrialProAccess === 'function' && !hasPaidOrTrialProAccess()) {
+        if (typeof hasFullAccess === 'function' && !hasFullAccess()) {
           if (typeof openPremiumPaywall === 'function') openPremiumPaywall('cloud_sync');
           return;
         }
@@ -833,7 +833,14 @@
 
       window.scSelectRoom = function (code) { scSelectedCode = code; scFormMode = null; renderSyncCenter(); };
       window.scGoBack = function () { scSelectedCode = null; scFormMode = null; renderSyncCenter(); };
-      window.scToggleFormMode = function (mode) { scFormMode = (scFormMode === mode ? null : mode); renderSyncCenter(); };
+      window.scToggleFormMode = function (mode) {
+        if ((mode === 'create' || mode === 'join') && typeof hasPaidOrTrialProAccess === 'function' && !hasPaidOrTrialProAccess() && loadRooms().length >= 1) {
+          if (typeof openPremiumPaywall === 'function') openPremiumPaywall('multi_sync');
+          return;
+        }
+        scFormMode = (scFormMode === mode ? null : mode);
+        renderSyncCenter();
+      };
       window.scToggleReveal = function (code) { scRevealed[code] = !scRevealed[code]; renderSyncCenter(); };
 
       window.scCreateRoomSubmit = function () {
@@ -845,6 +852,10 @@
         }
         saveAlias(uName);
         const rooms = loadRooms();
+        if (typeof hasPaidOrTrialProAccess === 'function' && !hasPaidOrTrialProAccess() && rooms.length >= 1) {
+          if (typeof openPremiumPaywall === 'function') openPremiumPaywall('multi_sync');
+          return;
+        }
         const code = genCode();
         const devId = getDeviceId();
         rooms.push({
@@ -891,6 +902,10 @@
           const rooms = loadRooms();
           const devId = getDeviceId();
           let existing = rooms.find(r => r.roomCode === code);
+          if (!existing && typeof hasPaidOrTrialProAccess === 'function' && !hasPaidOrTrialProAccess() && rooms.length >= 1) {
+            if (typeof openPremiumPaywall === 'function') openPremiumPaywall('multi_sync');
+            return;
+          }
           if (!existing) {
             existing = {
               id: 'room_' + Date.now(),
@@ -1681,8 +1696,12 @@
 
       window.syncAllOmniTaskRoomsNow = async function (manualFeedback, forcePush) {
         if (scSyncRunning) return;
+        if (typeof hasFullAccess === 'function' && !hasFullAccess()) return;
         let rooms = loadRooms();
         if (rooms.length === 0) return;
+        if (typeof hasPaidOrTrialProAccess === 'function' && !hasPaidOrTrialProAccess() && rooms.length > 1) {
+          rooms = rooms.slice(0, 1);
+        }
         scSyncRunning = true;
         let anyFail = false;
         let failStatus = 0;
