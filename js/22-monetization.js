@@ -232,9 +232,9 @@
       const vidBtn = document.getElementById('settings-watch-video-btn');
       if (badge && desc) {
         if (!enforced) {
-          badge.textContent = 'Acceso libre (Beta)';
+          badge.textContent = '🎁 Acceso Libre';
           badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-          desc.textContent = 'Todas las funciones están desbloqueadas durante la etapa de prueba cerrada.';
+          desc.textContent = 'Todas las funciones están desbloqueadas sin necesidad de ver videos.';
           if (barWrap) barWrap.classList.add('hidden');
           if (buyBtn) buyBtn.classList.add('hidden');
           if (vidBtn) vidBtn.classList.add('hidden');
@@ -409,6 +409,7 @@
     }
 
     function openPremiumPaywall(view) {
+      try { if (window.OmniTaskNative && typeof window.OmniTaskNative.logAnalyticsEvent === 'function') window.OmniTaskNative.logAnalyticsEvent('paywall_opened', String(view || 'pro')); } catch (_) {}
       const modal = document.getElementById('premiumPaywallModal');
       if (!modal) return;
       const name = PREMIUM_VIEW_NAMES[view] || PREMIUM_FEATURES[view] || 'OmniTask Premium';

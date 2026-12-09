@@ -714,6 +714,40 @@
     reader.readAsDataURL(file);
   };
 
+  window.shareFitnessMonthlySummary = async function () {
+    const active = getActiveProfile();
+    if (!active) return;
+    const monthPrefix = todayISO().slice(0, 7);
+    const logs = readJSON(LOGS_KEY, []).filter(l => l.profileId === active.id && String(l.date).startsWith(monthPrefix));
+    const totalMin = logs.reduce((s, l) => s + (Number(l.minutes) || 0), 0);
+    const totalKcal = logs.reduce((s, l) => s + (Number(l.kcal) || 0), 0);
+    const curW = getLatestWeight(active);
+    const diff = Math.round((curW - Number(active.startWeight || curW)) * 10) / 10;
+    const diffStr = diff > 0 ? `+${diff} kg` : `${diff} kg`;
+    const txt = [
+      `💪 *Resumen Fitness — ${active.name}*`,
+      `• Mes actual: ${logs.length} sesiones (${totalMin} min · ~${totalKcal} kcal)`,
+      `• Peso actual: ${curW} kg (${diffStr} vs inicio)`,
+      `• Meta semanal: ${getWeeklyWorkoutCount(active.id)}/${active.weeklyTarget || 4} días`,
+      '',
+      '📲 Organizado con *OmniTask*: https://play.google.com/store/apps/details?id=cl.vorax2009.micalendario'
+    ].join('\n');
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `Fitness ${active.name}`, text: txt });
+        return;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(txt);
+        if (typeof showToast === 'function') showToast('Resumen copiado', 'Listo para pegar o compartir.', 'fa-share-nodes', 'text-teal-400');
+        return;
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+    window.copyFitnessMonthlySummary();
+  };
+
   window.copyFitnessMonthlySummary = function () {
     const active = getActiveProfile();
     if (!active) return;
@@ -986,7 +1020,7 @@
         <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 space-y-2.5">
           <div class="flex items-center justify-between">
             <h4 class="text-xs font-black text-slate-100">📊 Resumen del Mes</h4>
-            <button type="button" onclick="copyFitnessMonthlySummary()" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-teal-300">📋 Copiar</button>
+            <button type="button" onclick="shareFitnessMonthlySummary()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-teal-500/40 text-[10px] font-bold text-teal-300 flex items-center gap-1 active:scale-95"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
           </div>
           <div class="grid grid-cols-3 gap-2 text-center">
             <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-emerald-400">${monthLogs.length}</strong><span class="text-[10px] text-slate-400">Sesiones</span></div>

@@ -151,7 +151,18 @@
         const box = document.getElementById('bills-list-container');
         if (!box) return;
         if (filtered.length === 0) {
-          box.innerHTML = '<div class="bg-[#1e2733] border border-slate-700/60 rounded-xl p-5 text-center text-xs text-slate-400">No hay cuentas registradas en este filtro. Pulsa <strong>+ Cuenta</strong> para agregar luz, agua, internet o gastos fijos.</div>';
+          box.innerHTML = `
+            <div class="bg-[#1e2733] border border-slate-700/60 rounded-2xl p-5 text-center text-xs text-slate-300 space-y-3">
+              <div class="text-2xl leading-none">💸</div>
+              <p class="font-bold text-slate-100 text-sm">Sin cuentas en este filtro</p>
+              <p class="text-[11px] text-slate-400">Crea una cuenta rápida en 1 toque o pulsa <strong>+ Cuenta</strong>:</p>
+              <div class="flex flex-wrap items-center justify-center gap-1.5">
+                <button type="button" onclick="openBillModal(null, {name:'Luz / Electricidad', cat:'⚡ Servicios'})" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-amber-300 active:scale-95">⚡ Luz</button>
+                <button type="button" onclick="openBillModal(null, {name:'Agua', cat:'⚡ Servicios'})" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-sky-300 active:scale-95">💧 Agua</button>
+                <button type="button" onclick="openBillModal(null, {name:'Internet / Celular', cat:'🌐 Internet'})" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-indigo-300 active:scale-95">🌐 Internet</button>
+                <button type="button" onclick="openBillModal(null, {name:'Arriendo / Dividendo', cat:'🏠 Vivienda'})" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-emerald-300 active:scale-95">🏠 Vivienda</button>
+              </div>
+            </div>`;
           return;
         }
         box.innerHTML = filtered.map(b => {
@@ -183,17 +194,17 @@
         }).join('');
       };
 
-      window.openBillModal = function (editId) {
+      window.openBillModal = function (editId, preset = null) {
         const m = document.getElementById('bill-modal');
         if (!m) return;
         const list = loadBills();
         const b = editId ? list.find(x => x.id === editId) : null;
         document.getElementById('bill-edit-id').value = b ? b.id : '';
         document.getElementById('bill-modal-title').textContent = b ? '✏️ Editar Cuenta' : '💸 Nueva Cuenta';
-        document.getElementById('bill-input-name').value = b ? (b.name || '') : '';
+        document.getElementById('bill-input-name').value = b ? (b.name || '') : ((preset && preset.name) || '');
         document.getElementById('bill-input-amount').value = b ? (b.amount || '') : '';
         document.getElementById('bill-input-due').value = b ? (b.due || todayLocalKey()) : todayLocalKey();
-        document.getElementById('bill-input-cat').value = b ? (b.cat || '⚡ Servicios') : '⚡ Servicios';
+        document.getElementById('bill-input-cat').value = b ? (b.cat || '⚡ Servicios') : ((preset && preset.cat) || '⚡ Servicios');
         document.getElementById('bill-input-recurring').checked = b ? !!b.recurring : true;
         const shEl = document.getElementById('bill-input-shared');
         if (shEl) shEl.checked = b ? (b.shared !== false) : true;
@@ -421,7 +432,14 @@
               <button type="button" onclick="openPetEventModal()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold shadow shrink-0 active:scale-95">+ Nuevo Registro</button>
             </div>
             <div class="space-y-2">
-            ${sorted.length === 0 ? '<div class="bg-[#1e2733] border border-slate-700/60 rounded-xl p-4 text-center text-xs text-slate-400">Sin vacunas ni controles registrados aún. Pulsa <strong>+ Registro</strong>.</div>' : sorted.map(ev => {
+            ${sorted.length === 0 ? `<div class="bg-[#1e2733] border border-slate-700/60 rounded-2xl p-4 text-center text-xs text-slate-300 space-y-2.5">
+              <p class="text-[11px] text-slate-400">Sin vacunas ni controles registrados aún. Carga uno rápido:</p>
+              <div class="flex flex-wrap items-center justify-center gap-1.5">
+                <button type="button" onclick="openPetEventModal({title:'Vacuna Antirrábica', type:'💉 Vacuna'})" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-teal-300 active:scale-95">💉 Antirrábica</button>
+                <button type="button" onclick="openPetEventModal({title:'Antiparasitario', type:'💊 Antiparasitario'})" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-sky-300 active:scale-95">💊 Antiparasitario</button>
+                <button type="button" onclick="openPetEventModal({title:'Control veterinario', type:'🩺 Control'})" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-amber-300 active:scale-95">🩺 Control</button>
+              </div>
+            </div>` : sorted.map(ev => {
               const d = diffDaysFromToday(ev.date);
               const badge = ev.done
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Listo</span>'
@@ -525,7 +543,7 @@
         }
       };
 
-      window.openPetEventModal = function () {
+      window.openPetEventModal = function (preset = null) {
         const m = document.getElementById('pet-event-modal');
         if (!m) return;
         if (!activePetId) {
@@ -533,7 +551,9 @@
           if (_pl[0]) activePetId = _pl[0].id;
         }
         if (!activePetId) { window.openPetProfileModal(); return; }
-        document.getElementById('pet-ev-title').value = '';
+        document.getElementById('pet-ev-title').value = (preset && preset.title) || '';
+        const typeEl = document.getElementById('pet-ev-type');
+        if (typeEl && preset && preset.type) typeEl.value = preset.type;
         document.getElementById('pet-ev-date').value = todayLocalKey();
         document.getElementById('pet-ev-cost').value = '';
         const chk = document.getElementById('pet-ev-add-finance');

@@ -686,6 +686,9 @@
                 <span id="btCloudSyncBtnLabel">En vivo</span>
               </button>
               <div class="flex items-center gap-1.5">
+                <button type="button" id="btBtnShareSummary" onclick="window.shareBabySummary && window.shareBabySummary()" class="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40 rounded-lg text-[10px] font-bold transition-all shrink-0 active:scale-95 flex items-center gap-1" title="Compartir resumen del bebé">
+                  <i class="fa-solid fa-share-nodes"></i> Compartir
+                </button>
                 <button type="button" id="btBtnEditProfile" class="px-2.5 py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-[10px] font-bold transition-all shrink-0 shadow active:scale-95">
                   <i class="fa-solid fa-pen mr-1"></i>Completar Perfil
                 </button>
@@ -2984,6 +2987,27 @@
 
 
 
+        <!-- 3B. ALARMAS NATIVAS Y BATERÍA -->
+        <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-amber-300 font-bold">
+              <i class="fa-solid fa-bell text-sm"></i>
+              <span>Alarmas y Batería</span>
+            </div>
+            <span id="native-alarms-count-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">Desactivadas</span>
+          </div>
+          <div class="flex items-center justify-between text-[10px]">
+            <span id="native-alarms-perm-label" class="text-slate-400 font-semibold">📱 Disponible en app Android</span>
+            <span id="native-alarms-auto-label" class="text-slate-400 font-semibold">Auto: apagado</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="testNativeAlarm10s()" class="py-2 px-2.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 rounded-lg text-[11px] font-bold active:scale-95">🔔 Probar alarma (10s)</button>
+            <button type="button" onclick="syncAllUpcomingNativeAlarms()" class="py-2 px-2.5 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 rounded-lg text-[11px] font-bold active:scale-95">🔄 Sincronizar ahora</button>
+          </div>
+          <button type="button" id="native-exact-alarm-btn" onclick="requestExactAlarmFromSettings()" class="hidden w-full py-2 px-3 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-[11px] font-bold active:scale-95">⏰ Permitir alarmas exactas</button>
+          <button type="button" id="native-battery-opt-btn" onclick="requestBatteryOptFromSettings()" class="hidden w-full py-2 px-3 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40 rounded-lg text-[11px] font-bold active:scale-95">⚡ Evitar cierre por batería</button>
+        </div>
+
         <!-- 4. PRIVACIDAD Y AVISO MÉDICO -->
         <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-700/80 space-y-2">
           <div class="flex items-center gap-2 text-teal-300 font-bold">
@@ -3003,7 +3027,7 @@
           <button onclick="confirmResetAllData()" class="w-full min-h-10 py-2 bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/40 rounded-lg font-bold flex items-center justify-center gap-2 transition-all">
             <i class="fa-solid fa-triangle-exclamation"></i> Borrar Todos los Datos
           </button>
-          <div class="w-full py-1.5 text-[10px] font-semibold text-slate-500 text-center select-none">OmniTask v1.3.0</div>
+          <div class="w-full py-1.5 text-[10px] font-semibold text-slate-500 text-center select-none">OmniTask v1.3.3</div>
         </div>
 
       </div>
@@ -3248,6 +3272,10 @@
   <!-- JAVASCRIPT APP LOGIC -->
   <script src="./js/01-app-core.js"></script>
   <script src="./js/22-monetization.js"></script>
+  <script src="./js/23-pdf-export.js"></script>
+  <script src="./js/24-ics-calendar.js"></script>
+  <script src="./js/25-shifter-import.js"></script>
+  <script src="./js/26-health-meds.js"></script>
 
   <!-- MODAL REGISTRO DE VACUNA CON FECHA (Baby Tracker) -->
   
@@ -3699,6 +3727,7 @@
   </div>
 
   <script src="./js/02-baby-tracker.js"></script>
+  <script src="./js/27-baby-cloud-sync.js"></script>
 
   <!-- MODAL DE CONFIRMACIÓN GENÉRICA (Canvas Sandbox Safe) -->
   <div id="generic-confirm-modal" style="z-index: 160;" class="fixed inset-0 bg-slate-950/85 hidden items-center justify-center p-4 z-[90] transition-opacity">

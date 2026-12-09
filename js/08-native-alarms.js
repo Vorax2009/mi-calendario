@@ -31,6 +31,10 @@
           }
           const vList = JSON.parse(localStorage.getItem('cal_vehicles_v1') || '[]');
           if (Array.isArray(vList) && vList.some(v => v && v.alarmEnabled)) return true;
+          const bList = JSON.parse(localStorage.getItem('cal_bills_v1') || '[]');
+          if (Array.isArray(bList) && bList.some(b => b && !b.paid && b.due)) return true;
+          const pList = JSON.parse(localStorage.getItem('cal_pets_v1') || '[]');
+          if (Array.isArray(pList) && pList.some(p => Array.isArray(p?.events) && p.events.some(ev => ev && !ev.done && ev.date))) return true;
           if (localStorage.getItem('omnitask_weekly_summary_v1') !== '0') return true;
         } catch (e) {}
         return false;
@@ -48,6 +52,9 @@
         autoAlarmRefreshTimer = setTimeout(() => {
           if (typeof window.syncAllUpcomingNativeAlarms === 'function') {
             window.syncAllUpcomingNativeAlarms({ silent: true, requestPermissionIfNeeded: !!forcePrompt || anyEnabled });
+          }
+          if (forcePrompt && anyEnabled) {
+            maybeOfferExactAlarmGuide();
           }
         }, 600);
       };
@@ -96,6 +103,11 @@
           const needsExact = isAndroidNative && typeof window.OmniTaskNative.hasExactAlarmPermission === 'function' && !window.OmniTaskNative.hasExactAlarmPermission();
           exactBtn.classList.toggle('hidden', !needsExact);
         }
+        const batBtn = document.getElementById('native-battery-opt-btn');
+        if (batBtn) {
+          const needsBat = isAndroidNative && typeof window.OmniTaskNative.hasBatteryOptimizationIgnored === 'function' && !window.OmniTaskNative.hasBatteryOptimizationIgnored();
+          batBtn.classList.toggle('hidden', !needsBat);
+        }
       };
 
       window.requestExactAlarmFromSettings = function () {
@@ -103,6 +115,68 @@
           window.OmniTaskNative.requestExactAlarmPermission();
         }
       };
+
+      window.requestBatteryOptFromSettings = function () {
+        if (window.OmniTaskNative && typeof window.OmniTaskNative.openBatteryOptimizationSettings === 'function') {
+          window.OmniTaskNative.openBatteryOptimizationSettings();
+        }
+      };
+
+      window.consumeNativeMedTaken = function (jsonStr) {
+        try {
+          const items = JSON.parse(jsonStr || '[]');
+          if (!Array.isArray(items) || !items.length) return;
+          if (typeof getDosesForMedDate !== 'function' || typeof formatDateKey !== 'function' || typeof toggleDoseLog !== 'function') return;
+          const nowDt = new Date();
+          const todayKey = formatDateKey(nowDt.getFullYear(), nowDt.getMonth(), nowDt.getDate());
+          const doses = getDosesForMedDate(todayKey, true, false) || [];
+          let marked = 0;
+          items.forEach(it => {
+            const rawTitle = String(it && it.title || '').replace(/^Medicina:\s*/i, '').trim();
+            if (!rawTitle) return;
+            const match = doses.find(d => d && d.med && String(d.med.name || '').trim() === rawTitle);
+            if (match && match.doseId) {
+              const logs = (typeof medLogs === 'object' && medLogs && medLogs[todayKey]) ? medLogs[todayKey] : {};
+              if (!(logs[match.doseId] && logs[match.doseId].taken)) {
+                toggleDoseLog(todayKey, match.doseId);
+                marked++;
+              }
+            }
+          });
+          if (marked > 0 && typeof showToast === 'function') {
+            showToast('Toma registrada ✓', `${marked} ${marked === 1 ? 'dosis marcada' : 'dosis marcadas'} desde la notificación.`, 'fa-pills', 'text-emerald-400');
+          }
+        } catch (e) {}
+      };
+
+      window.onOmniTaskExactAlarmPermissionResult = function (granted) {
+        window.updateNativeAlarmsStatusUI();
+        if (granted) {
+          if (typeof window.syncAllUpcomingNativeAlarms === 'function') {
+            window.syncAllUpcomingNativeAlarms({ silent: true });
+          }
+          showToast('Alarmas exactas activadas ✓', 'Tus medicamentos, turnos y recordatorios sonarán puntuales.', 'fa-bell', 'text-emerald-400');
+        } else {
+          showToast('Permiso exacto pendiente', 'En Android 14+ activa "Alarmas y recordatorios" para máxima puntualidad.', 'fa-triangle-exclamation', 'text-amber-400');
+        }
+      };
+
+      function maybeOfferExactAlarmGuide() {
+        try {
+          if (!(window.OmniTaskNative && typeof window.OmniTaskNative.hasExactAlarmPermission === 'function')) return;
+          if (window.OmniTaskNative.hasExactAlarmPermission()) return;
+          if (localStorage.getItem('omnitask_exact_alarm_prompted_v1') === '1') return;
+          localStorage.setItem('omnitask_exact_alarm_prompted_v1', '1');
+          if (typeof showConfirmModal === 'function') {
+            showConfirmModal(
+              '⏰ Activar alarmas exactas',
+              'En Android 14 o superior debes permitir "Alarmas y recordatorios" para que tus medicamentos, turnos y alertas suenen puntuales incluso con la pantalla bloqueada.',
+              () => window.requestExactAlarmFromSettings(),
+              'Activar ahora'
+            );
+          }
+        } catch (e) {}
+      }
 
       window.onOmniTaskNotifPermissionResult = function (granted) {
         const act = pendingNotifAction;
@@ -143,7 +217,12 @@
           triggerMs
         );
         if (ok) {
-          showToast('Alarma en 10 segundos', 'Cierra OmniTask por completo y bloquea la pantalla para probarla.', 'fa-bell', 'text-amber-400');
+          const needsExact = typeof window.OmniTaskNative.hasExactAlarmPermission === 'function' && !window.OmniTaskNative.hasExactAlarmPermission();
+          if (needsExact) {
+            showToast('Alarma en 10s (sin permiso exacto)', 'Activa "Alarmas y recordatorios" en Ajustes para que suene puntual con pantalla bloqueada.', 'fa-triangle-exclamation', 'text-amber-400');
+          } else {
+            showToast('Alarma en 10 segundos', 'Cierra OmniTask por completo y bloquea la pantalla para probarla.', 'fa-bell', 'text-amber-400');
+          }
         } else {
           showToast('No se pudo programar', 'Verifica que las notificaciones estén activadas en tu teléfono.', 'fa-triangle-exclamation', 'text-rose-400');
         }
@@ -174,6 +253,11 @@
         if (typeof window.OmniTaskNative.cancelAllNativeAlarms === 'function') {
           window.OmniTaskNative.cancelAllNativeAlarms();
         }
+        const safeSchedule = (id, title, body, ts) => {
+          try {
+            return !!(window.OmniTaskNative && typeof window.OmniTaskNative.scheduleNativeAlarm === 'function' && window.OmniTaskNative.scheduleNativeAlarm(id, title, body, ts));
+          } catch (e) { return false; }
+        };
         let count = 0;
         const now = Date.now();
         const horizonMs = now + 30 * 86400000;
@@ -231,10 +315,10 @@
         // 3. Dosis de medicamentos (adulto y bebé, solo los que tengan alarmEnabled = true)
         try {
           if (typeof getDosesForMedDate === 'function' && typeof formatDateKey === 'function') {
-            for (let offset = 0; offset <= 3; offset++) {
+            for (let offset = 0; offset <= 7; offset++) {
               const dt = new Date(now + offset * 86400000);
               const dk = formatDateKey(dt.getFullYear(), dt.getMonth(), dt.getDate());
-              getDosesForMedDate(dk, true, true).forEach(item => {
+              getDosesForMedDate(dk, true, false).forEach(item => {
                 if (!item || !item.med || !item.med.alarmEnabled) return;
                 const [hh, mm] = String(item.time || '').split(':').map(Number);
                 if (!Number.isFinite(hh) || !Number.isFinite(mm)) return;
@@ -342,7 +426,15 @@
         if (typeof window.syncOmniTaskWidgetData === 'function') window.syncOmniTaskWidgetData();
         try { localStorage.setItem('cal_native_alarms_count_v1', String(count)); } catch (e) {}
         window.updateNativeAlarmsStatusUI();
-        if (!silent) showToast(count > 0 ? 'Alarmas programadas' : 'Sin alertas pendientes', count > 0 ? `Se activaron ${count} alertas nativas en Android (con actualización automática).` : 'No hay turnos, eventos, notas con hora, medicinas ni vencimientos próximos.', 'fa-bell', count > 0 ? 'text-emerald-400' : 'text-amber-400');
+        if (!silent) {
+          try { if (window.OmniTaskNative && typeof window.OmniTaskNative.logAnalyticsEvent === 'function') window.OmniTaskNative.logAnalyticsEvent('alarm_synced', String(count)); } catch (_) {}
+          const needsExact = count > 0 && typeof window.OmniTaskNative.hasExactAlarmPermission === 'function' && !window.OmniTaskNative.hasExactAlarmPermission();
+          if (needsExact) {
+            showToast(`${count} alertas (activa permiso exacto)`, 'Pulsa "Permitir alarmas exactas" en Ajustes para que no se retrasen en reposo.', 'fa-triangle-exclamation', 'text-amber-400');
+          } else {
+            showToast(count > 0 ? 'Alarmas programadas' : 'Sin alertas pendientes', count > 0 ? `Se activaron ${count} alertas nativas en Android (con actualización automática).` : 'No hay turnos, eventos, notas con hora, medicinas ni vencimientos próximos.', 'fa-bell', count > 0 ? 'text-emerald-400' : 'text-amber-400');
+          }
+        }
       };
       window.addEventListener('DOMContentLoaded', () => {
         setTimeout(() => {
