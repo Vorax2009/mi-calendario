@@ -83,7 +83,7 @@
 
   function readJSON(key, fallback) {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = window.OmniStore.get(key);
       if (!raw) return fallback;
       const parsed = JSON.parse(raw);
       return parsed == null ? fallback : parsed;
@@ -94,7 +94,7 @@
 
   function writeJSON(key, val) {
     try {
-      localStorage.setItem(key, JSON.stringify(val));
+      window.OmniStore.set(key, JSON.stringify(val));
       return true;
     } catch (_) {
       return false;
@@ -113,19 +113,19 @@
   function getActiveProfile() {
     const list = getProfiles();
     if (!list.length) return null;
-    const aid = localStorage.getItem(ACTIVE_KEY);
+    const aid = window.OmniStore.get(ACTIVE_KEY);
     const found = list.find(p => p.id === aid);
     return found || list[0];
   }
 
   function setActiveProfileId(id) {
-    try { localStorage.setItem(ACTIVE_KEY, String(id)); } catch (_) {}
+    try { window.OmniStore.set(ACTIVE_KEY, String(id)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('19-fitness.js', _err); }
   }
 
   function playFitBeep() {
     try {
       if (navigator.vibrate) navigator.vibrate([120, 70, 120]);
-    } catch (_) {}
+    } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('19-fitness.js', _err); }
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
@@ -140,7 +140,7 @@
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.3);
-    } catch (_) {}
+    } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('19-fitness.js', _err); }
   }
 
   function fmtSec(s) {
@@ -243,7 +243,7 @@
     document.getElementById('fit-prof-private-weight').checked = active ? (active.privateWeight !== false) : true;
     document.getElementById('fit-prof-share-streak').checked = active ? (active.shareStreak === true) : false;
 
-    const chosenAv = (active && active.avatar) ? active.avatar : 'emoji';
+    const chosenAv = (active && (active.avatar || active.avatarId)) ? (active.avatar || active.avatarId) : 'emoji';
     document.getElementById('fit-prof-avatar').value = chosenAv;
     if (typeof window.renderOmniTaskAvatarPickerGrid === 'function') {
       window.renderOmniTaskAvatarPickerGrid('fit-profile-avatar-grid', chosenAv, 'selectFitnessAvatarId');
@@ -284,7 +284,7 @@
     if (editId) {
       const idx = profiles.findIndex(p => p.id === editId);
       if (idx >= 0) {
-        profiles[idx] = { ...profiles[idx], name, avatar, heightCm, startWeight, goalWeight, goal, weeklyTarget, waterTargetMl, reminderTime, privateWeight, shareStreak };
+        profiles[idx] = { ...profiles[idx], name, avatar, heightCm, startWeight, goalWeight, goal, weeklyTarget, waterTargetMl, reminderTime, privateWeight, shareStreak, fitnessConfigured: true };
       }
     } else {
       savedId = 'fit_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -292,6 +292,7 @@
         id: savedId,
         name,
         avatar,
+        fitnessConfigured: true,
         heightCm,
         startWeight,
         goalWeight,
@@ -317,7 +318,7 @@
         target.setHours(hh, mm, 0, 0);
         if (target.getTime() <= Date.now()) target.setDate(target.getDate() + 1);
         window.OmniTaskNative.scheduleAlarm(target.getTime(), '💪 Hora de entrenar — OmniTask', `Tu sesión diaria de Fitness (${name})`, 'fitness_' + savedId);
-      } catch (_) {}
+      } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('19-fitness.js', _err); }
     }
 
     if (typeof showToast === 'function') showToast('Perfil Fitness guardado', `${name} quedó listo para entrenar.`, 'fa-dumbbell', 'text-teal-400');
@@ -407,17 +408,17 @@
     m.id = 'fitness-action-modal';
     m.className = 'ot-v117-modal-bg hidden';
     m.style.cssText = 'position:fixed;inset:0;z-index:130;background:rgba(2,6,23,0.84);display:flex;align-items:center;justify-content:center;padding:16px;';
-    m.onclick = function (e) { if (e.target === m) window.closeFitnessActionModal(); };
+    window.otSetClick(m, function (e) { if (e.target === m) window.closeFitnessActionModal(); });
     m.innerHTML = `
       <div class="ot-v117-card w-full max-w-sm p-4 space-y-3" style="background:#0f172a;border:1px solid #334155;border-radius:16px;box-shadow:0 24px 48px rgba(0,0,0,0.65);">
         <div class="flex items-center justify-between gap-2">
           <h3 id="fit-act-title" class="text-sm font-black text-emerald-300">💪 Fitness</h3>
-          <button type="button" onclick="window.closeFitnessActionModal()" class="text-slate-400 hover:text-white px-2 py-0.5 text-sm font-bold" aria-label="Cerrar">✕</button>
+          <button type="button" data-action="closeFitnessActionModal" class="text-slate-400 hover:text-white px-2 py-0.5 text-sm font-bold" aria-label="Cerrar">✕</button>
         </div>
         <form id="fit-act-form" class="space-y-2.5">
           <div id="fit-act-fields" class="space-y-2.5"></div>
           <div class="flex gap-2 pt-1">
-            <button type="button" onclick="window.closeFitnessActionModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Cancelar</button>
+            <button type="button" data-action="closeFitnessActionModal" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Cancelar</button>
             <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow">Guardar</button>
           </div>
         </form>
@@ -445,13 +446,53 @@
     document.getElementById('fit-act-title').textContent = '🏋️ Editar Peso';
     document.getElementById('fit-act-fields').innerHTML = `
       <div>
-        <label class="block text-[11px] font-bold text-slate-400 mb-1" for="fit-act-weight">${ex.name} (kg)</label>
+        <label class="block text-[11px] font-bold text-slate-400 mb-1" for="fit-act-weight">${typeof escapeHtml === 'function' ? escapeHtml(ex.name) : ex.name} (kg)</label>
         <input id="fit-act-weight" type="number" step="0.5" min="0" value="${Number(ex.weight || 0)}" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100">
       </div>`;
     document.getElementById('fit-act-form').onsubmit = function (ev) {
       ev.preventDefault();
       const val = document.getElementById('fit-act-weight').value || '0';
-      ex.weight = Math.max(0, Number(String(val).replace(',', '.')) || 0);
+      const _newW = Math.max(0, Number(String(val).replace(',', '.')) || 0);
+      if (ex.weight > 0 && ex.weight !== _newW) ex.prevWeight = ex.weight;
+      ex.weight = _newW;
+      saveProfiles(profiles);
+      window.closeFitnessActionModal();
+      window.renderFitnessView();
+    };
+    modal.classList.remove('hidden'); modal.style.display = 'flex';
+    if (typeof window.applyOmniTaskI18n === 'function') setTimeout(window.applyOmniTaskI18n, 20);
+  };
+
+  window.editFitnessExerciseRepsPrompt = function (exId) {
+    const active = getActiveProfile();
+    if (!active) return;
+    const profiles = getProfiles();
+    const pIdx = profiles.findIndex(p => p.id === active.id);
+    if (pIdx < 0) return;
+    const ex = (profiles[pIdx].routine || []).find(x => x.id === exId);
+    if (!ex) return;
+
+    const modal = getFitActionModal();
+    const _sb = modal.querySelector('button[type="submit"]');
+    if (_sb) { _sb.textContent = 'Guardar'; _sb.className = 'flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow'; }
+    document.getElementById('fit-act-title').textContent = 'Editar Series / Reps';
+    document.getElementById('fit-act-fields').innerHTML = `
+      <p class="text-xs font-bold text-slate-200 truncate">${esc(ex.name)}</p>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-400 mb-1" for="fit-act-sets">Series</label>
+          <input id="fit-act-sets" type="number" min="1" max="20" value="${Number(ex.sets || 3)}" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-400 mb-1" for="fit-act-reps">Repeticiones</label>
+          <input id="fit-act-reps" type="text" value="${esc(ex.reps || '12')}" placeholder="Ej. 10-12" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100">
+        </div>
+      </div>`;
+    document.getElementById('fit-act-form').onsubmit = function (ev) {
+      ev.preventDefault();
+      ex.sets = Math.max(1, Math.min(20, Number(document.getElementById('fit-act-sets').value) || 3));
+      const rVal = String(document.getElementById('fit-act-reps').value || '').trim();
+      if (rVal) ex.reps = rVal;
       saveProfiles(profiles);
       window.closeFitnessActionModal();
       window.renderFitnessView();
@@ -572,6 +613,7 @@
   }
 
   window.logFitnessWorkoutQuick = function (type, minutes, title) {
+    if (typeof window.otTrackEvent === 'function') window.otTrackEvent('fitness_session_logged', { type: String(type || 'workout') });
     const active = getActiveProfile();
     if (!active) return;
     const mins = Math.max(5, Number(minutes) || 30);
@@ -795,11 +837,11 @@
           desc: 'Registra rutinas, descanso entre series, agua diaria, récords y evolución de peso cruzado con tus turnos.',
           btnText: '+ Crear perfil Fitness',
           btnClass: 'ot-subtab-emerald',
-          onclick: 'openFitnessProfileModal(false)'
+          onclick: 'openMasterProfileModal(false)'
         });
       } else if (gateBox) {
         gateBox.classList.remove('hidden');
-        gateBox.innerHTML = `<div class="bg-[#1e2733] p-6 rounded-2xl border border-slate-700/70 text-center space-y-3"><div class="text-4xl">💪</div><h3 class="text-base font-black text-white">Activa tu perfil Fitness</h3><p class="text-xs text-slate-300">Registra rutinas, descanso, agua y evolución de peso.</p><button type="button" onclick="openFitnessProfileModal(false)" class="px-4 py-2.5 rounded-xl font-black text-xs text-white ot-subtab-emerald shadow">+ Crear perfil Fitness</button></div>`;
+        gateBox.innerHTML = `<div class="bg-[#1e2733] p-6 rounded-2xl border border-slate-700/70 text-center space-y-3"><div class="text-4xl">💪</div><h3 class="text-base font-black text-white">Activa tu perfil Fitness</h3><p class="text-xs text-slate-300">Registra rutinas, descanso, agua y evolución de peso.</p><button type="button" data-action="openMasterProfileModal" data-arg="false" class="px-4 py-2.5 rounded-xl font-black text-xs text-white ot-subtab-emerald shadow">+ Crear perfil Fitness</button></div>`;
       }
       return;
     }
@@ -812,11 +854,25 @@
 
     const active = getActiveProfile();
     if (bar) {
-      bar.classList.remove('hidden');
-      bar.innerHTML = profiles.map(p => {
+      const pillsHtml = profiles.map(p => {
         const isOn = p.id === active.id;
-        return `<button type="button" onclick="selectFitnessProfile('${esc(p.id)}')" class="shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all ${isOn ? 'bg-teal-500/20 border-teal-400 text-white shadow' : 'bg-slate-900/70 border-slate-700 text-slate-300'}"><span class="w-6 h-6 rounded-lg overflow-hidden shrink-0">${renderProfileAvatarHtml(p.avatar)}</span><span>${esc(p.name)}</span></button>`;
-      }).join('') + `<button type="button" onclick="openFitnessProfileModal(false)" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-teal-300">+ Perfil</button>`;
+        return `<button type="button" data-action="selectFitnessProfile" data-arg="${esc(p.id)}" class="shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all ${isOn ? 'bg-teal-500/20 border-teal-400 text-white shadow' : 'bg-slate-900/70 border-slate-700 text-slate-300'}"><span class="w-6 h-6 rounded-lg overflow-hidden shrink-0">${renderProfileAvatarHtml(p.avatar || p.avatarId)}</span><span>${esc(p.name)}</span></button>`;
+      }).join('');
+      const activeAv = `<span class="w-5 h-5 rounded-md overflow-hidden shrink-0 inline-flex items-center justify-center">${renderProfileAvatarHtml(active.avatar || active.avatarId)}</span>`;
+      if (typeof window.otRenderCollapsibleProfileBar === 'function') {
+        window.otRenderCollapsibleProfileBar(bar, {
+          activeName: active.name || 'Fitness',
+          activeAvatarHtml: activeAv,
+          count: profiles.length,
+          hideWhenSingle: true,
+          defaultExpanded: true,
+          pillsHtml,
+          rerender: window.renderFitnessView
+        });
+      } else {
+        bar.classList.remove('hidden');
+        bar.innerHTML = pillsHtml;
+      }
     }
 
     const today = todayISO();
@@ -832,13 +888,6 @@
     const waterTarget = Number(active.waterTargetMl) || 2000;
     const waterPct = Math.min(100, Math.round((waterCur / waterTarget) * 100));
 
-    const shiftToday = getShiftInfoForDate(today);
-    const shiftBanner = shiftToday.hasShift
-      ? (shiftToday.isHeavy
-          ? `<div class="px-3 py-2 rounded-xl bg-amber-950/50 border border-amber-500/40 text-[11px] text-amber-200 font-semibold">🕒 Turno exigente hoy (${esc(shiftToday.label)}): ideal rutina corta o estiramiento.</div>`
-          : `<div class="px-3 py-2 rounded-xl bg-indigo-950/50 border border-indigo-500/40 text-[11px] text-indigo-200 font-semibold">🕒 Turno hoy (${esc(shiftToday.label)}): ajusta tu sesión a tu horario libre.</div>`)
-      : `<div class="px-3 py-2 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-[11px] text-emerald-200 font-semibold">✨ Día libre de turno: momento ideal para tu entrenamiento principal.</div>`;
-
     const doneMap = readJSON(`omnitask_fit_done_${active.id}_${today}`, {});
     const habitsDone = (readJSON(HABITS_KEY, {})[`${active.id}_${today}`]) || {};
     const prs = (readJSON(PRS_KEY, {})[active.id]) || {};
@@ -846,12 +895,29 @@
     const logs = readJSON(LOGS_KEY, []).filter(l => l.profileId === active.id);
     const photos = readJSON(PHOTOS_KEY, []).filter(ph => ph.profileId === active.id);
 
+    const shiftToday = getShiftInfoForDate(today);
+    const weekDatesList = getWeekDates();
+    const fitStreakDays = weekDatesList.filter(dIso => logs.some(l => l.date === dIso) || Number(waterMap[`${active.id}_${dIso}`] || 0) >= waterTarget).length;
+    const fitQuickBar = `
+      <div class="flex items-center justify-between gap-2 bg-slate-900/80 px-3 py-2 rounded-xl border border-slate-700/70">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px] font-black shrink-0">🔥 Racha 7d: ${fitStreakDays}d</span>
+          <span class="text-[11px] font-bold text-sky-300 truncate">💧 ${(waterCur / 1000).toFixed(2)}L / ${(waterTarget / 1000).toFixed(1)}L</span>
+        </div>
+        <button type="button" data-action="addFitnessWater" data-arg="250" class="px-2.5 py-1 rounded-lg ot-subtab-sky text-white text-[11px] font-black shrink-0 active:scale-95">+250 ml</button>
+      </div>`;
+    const shiftBanner = shiftToday.hasShift
+      ? (shiftToday.isHeavy
+          ? `<div class="px-3 py-2 rounded-xl bg-amber-950/50 border border-amber-500/40 text-[11px] text-amber-200 font-semibold">🕒 Turno exigente hoy (${esc(shiftToday.label)}): ideal rutina corta o estiramiento.</div>`
+          : `<div class="px-3 py-2 rounded-xl bg-indigo-950/50 border border-indigo-500/40 text-[11px] text-indigo-200 font-semibold">🕒 Turno hoy (${esc(shiftToday.label)}): ajusta tu sesión a tu horario libre.</div>`)
+      : `<div class="px-3 py-2 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-[11px] text-emerald-200 font-semibold">✨ Día libre de turno: momento ideal para tu entrenamiento principal.</div>`;
+
     const tabsHtml = `
       <div class="grid grid-cols-4 gap-1 bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 text-center text-[11px]">
-        <button type="button" onclick="switchFitnessSubTab('hoy')" class="py-2 rounded-lg font-bold transition-all ${activeFitSubTab === 'hoy' ? 'ot-subtab-emerald shadow' : 'text-slate-400'}">🏋️ Hoy</button>
-        <button type="button" onclick="switchFitnessSubTab('peso')" class="py-2 rounded-lg font-bold transition-all ${activeFitSubTab === 'peso' ? 'ot-subtab-cyan shadow' : 'text-slate-400'}">⚖️ Peso</button>
-        <button type="button" onclick="switchFitnessSubTab('agua')" class="py-2 rounded-lg font-bold transition-all ${activeFitSubTab === 'agua' ? 'ot-subtab-sky shadow' : 'text-slate-400'}">💧 Agua</button>
-        <button type="button" onclick="switchFitnessSubTab('calendario')" class="py-2 rounded-lg font-bold transition-all ${activeFitSubTab === 'calendario' ? 'ot-subtab-purple shadow' : 'text-slate-400'}">📅 Resumen</button>
+        <button type="button" data-action="switchFitnessSubTab" data-arg="hoy" class="py-2 rounded-lg font-bold transition-all ${activeFitSubTab === 'hoy' ? 'ot-subtab-emerald shadow' : 'text-slate-400'}">🏋️ Hoy</button>
+        <button type="button" data-action="switchFitnessSubTab" data-arg="peso" class="py-2 rounded-lg font-bold transition-all ${activeFitSubTab === 'peso' ? 'ot-subtab-cyan shadow' : 'text-slate-400'}">⚖️ Peso</button>
+        <button type="button" data-action="switchFitnessSubTab" data-arg="agua" class="py-2 rounded-lg font-bold transition-all ${activeFitSubTab === 'agua' ? 'ot-subtab-sky shadow' : 'text-slate-400'}">💧 Agua</button>
+        <button type="button" data-action="switchFitnessSubTab" data-arg="calendario" class="py-2 rounded-lg font-bold transition-all ${activeFitSubTab === 'calendario' ? 'ot-subtab-purple shadow' : 'text-slate-400'}">📅 Resumen</button>
       </div>`;
 
     let bodyHtml = '';
@@ -859,45 +925,49 @@
       const exRows = (active.routine || []).map(ex => {
         const isDone = !!doneMap[ex.id];
         const prInfo = prs[ex.name];
-        const prBadge = prInfo ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">🏆 PR ${prInfo.weight}kg</span>` : '';
+        const prBadge = prInfo ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">🏆 PR ${prInfo.weight}kg</span>` : '';
         return `
           <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/75 border ${isDone ? 'border-emerald-500/50' : 'border-slate-700/70'}">
-            <button type="button" onclick="toggleFitnessExerciseDone('${esc(ex.id)}')" class="flex items-center gap-2.5 text-left min-w-0 flex-1">
-              <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-black shrink-0 ${isDone ? 'bg-emerald-500 text-slate-950' : 'border border-slate-500 text-transparent'}">✓</span>
-              <div class="min-w-0">
-                <div class="text-xs font-bold ${isDone ? 'line-through text-slate-400' : 'text-slate-100'} truncate">${esc(ex.name)}</div>
-                <div class="text-[10px] text-slate-400 flex items-center gap-1.5 flex-wrap">${ex.sets}×${esc(ex.reps)} ${prBadge}</div>
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <button type="button" data-action="toggleFitnessExerciseDone" data-arg="${esc(ex.id)}" class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-black shrink-0 ${isDone ? 'bg-emerald-500 text-slate-950' : 'border border-slate-500 text-transparent'}" aria-label="Completar ejercicio">✓</button>
+              <div class="min-w-0 flex-1">
+                <button type="button" data-action="toggleFitnessExerciseDone" data-arg="${esc(ex.id)}" class="block w-full text-left text-xs font-bold ${isDone ? 'line-through text-slate-400' : 'text-slate-100'} truncate">${esc(ex.name)}</button>
+                <div class="text-[11px] text-slate-400 flex items-center gap-1.5 flex-wrap mt-0.5">
+                  <button type="button" data-action="editFitnessExerciseRepsPrompt" data-arg="${esc(ex.id)}" class="px-1.5 py-0.5 rounded bg-slate-800/90 border border-slate-700/80 text-slate-300 hover:text-white font-semibold active:scale-95">${ex.sets}×${esc(ex.reps)} ✏️</button>
+                  ${prBadge}${ex.prevWeight > 0 ? `<span class="px-1.5 py-0.5 rounded bg-slate-800/80 text-slate-400 font-semibold">Ant: ${ex.prevWeight} kg</span>` : ''}
+                </div>
               </div>
-            </button>
-            <button type="button" onclick="updateExerciseWeightPrompt('${esc(ex.id)}')" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-cyan-300 shrink-0">${ex.weight > 0 ? ex.weight + ' kg' : 'Peso'}</button>
+            </div>
+            <button type="button" data-action="updateExerciseWeightPrompt" data-arg="${esc(ex.id)}" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-cyan-300 shrink-0">${ex.weight > 0 ? ex.weight + ' kg' : 'Peso'}</button>
           </div>`;
       }).join('');
 
       const habitChips = (active.habits || ['Creatina / Proteína', '10.000 pasos', 'Estiramiento']).map((hb, idx) => {
         const on = !!habitsDone[idx];
-        return `<button type="button" onclick="toggleFitnessHabit(${idx})" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${on ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-900/70 border-slate-700 text-slate-300'}">${on ? '✅ ' : '○ '}${esc(hb)}</button>`;
+        return `<button type="button" data-action="toggleFitnessHabit" data-arg="${idx}" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${on ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200' : 'bg-slate-900/70 border-slate-700 text-slate-300'}">${on ? '✅ ' : '○ '}${esc(hb)}</button>`;
       }).join('');
 
       bodyHtml = `
+        ${fitQuickBar}
         ${shiftBanner}
         <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 space-y-2.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <h4 class="text-xs font-black text-white">🎧 Modo Sesión & Descanso</h4>
-              <p class="text-[10px] text-slate-400">Cronómetro + vibración automática</p>
+              <p class="text-[11px] text-slate-400">Cronómetro + vibración automática</p>
             </div>
             <div class="flex items-center gap-1.5">
               <span id="fit-session-clock" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs font-mono font-bold text-cyan-300">${fmtSec(sessionSeconds)}</span>
-              <button type="button" onclick="toggleFitnessSessionTimer()" class="px-3 py-1.5 rounded-xl text-[11px] font-black text-white ${sessionRunning ? 'bg-rose-600' : 'ot-subtab-emerald'}">${sessionRunning ? '⏹ Terminar' : '▶ Iniciar'}</button>
+              <button type="button" data-action="toggleFitnessSessionTimer" class="px-3 py-1.5 rounded-xl text-[11px] font-black text-white ${sessionRunning ? 'bg-rose-600' : 'ot-subtab-emerald'}">${sessionRunning ? '⏹ Terminar' : '▶ Iniciar'}</button>
             </div>
           </div>
           <div class="flex items-center justify-between gap-1.5 flex-wrap pt-1 border-t border-slate-700/60">
             <span id="fit-rest-readout" class="text-[11px] font-bold text-slate-300">${restRemaining > 0 ? '⏱️ Descanso: ' + fmtSec(restRemaining) : '⏱️ Descanso entre series:'}</span>
             <div class="flex items-center gap-1">
-              <button type="button" onclick="startFitnessRestTimer(30)" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-cyan-300">30s</button>
-              <button type="button" onclick="startFitnessRestTimer(60)" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-cyan-300">60s</button>
-              <button type="button" onclick="startFitnessRestTimer(90)" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-cyan-300">90s</button>
-              <button type="button" onclick="startFitnessRestTimer(120)" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-cyan-300">2m</button>
+              <button type="button" data-action="startFitnessRestTimer" data-arg="30" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-cyan-300">30s</button>
+              <button type="button" data-action="startFitnessRestTimer" data-arg="60" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-cyan-300">60s</button>
+              <button type="button" data-action="startFitnessRestTimer" data-arg="90" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-cyan-300">90s</button>
+              <button type="button" data-action="startFitnessRestTimer" data-arg="120" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-cyan-300">2m</button>
             </div>
           </div>
         </div>
@@ -905,16 +975,16 @@
         <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <h4 class="text-xs font-black text-white truncate">🏋️ ${esc(active.routineName || 'Rutina de Hoy')}</h4>
-            <button type="button" onclick="addCustomFitnessExercise()" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-teal-300 shrink-0">+ Ejercicio</button>
+            <button type="button" data-action="addCustomFitnessExercise" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-teal-300 shrink-0">+ Ejercicio</button>
           </div>
           <div class="space-y-1.5">${exRows || '<p class="text-xs text-slate-400">Elige una plantilla abajo para empezar.</p>'}</div>
           <div class="pt-2 border-t border-slate-700/60">
-            <div class="text-[10px] font-bold text-slate-400 mb-1.5">📋 Plantillas rápidas (1 toque):</div>
+            <div class="text-[11px] font-bold text-slate-400 mb-1.5">📋 Plantillas rápidas (1 toque):</div>
             <div class="grid grid-cols-2 gap-1.5">
-              <button type="button" onclick="applyFitnessTemplate('casa')" class="px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-[10px] font-bold text-slate-200 text-left">🏠 Casa sin equipo</button>
-              <button type="button" onclick="applyFitnessTemplate('gym3')" class="px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-[10px] font-bold text-slate-200 text-left">🏋️ Gimnasio 3 días</button>
-              <button type="button" onclick="applyFitnessTemplate('cardio')" class="px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-[10px] font-bold text-slate-200 text-left">🚶 Cardio / Caminata</button>
-              <button type="button" onclick="applyFitnessTemplate('movilidad')" class="px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-[10px] font-bold text-slate-200 text-left">🧘 Post-turno 12m</button>
+              <button type="button" data-action="applyFitnessTemplate" data-arg="casa" class="px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-[11px] font-bold text-slate-200 text-left">🏠 Casa sin equipo</button>
+              <button type="button" data-action="applyFitnessTemplate" data-arg="gym3" class="px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-[11px] font-bold text-slate-200 text-left">🏋️ Gimnasio 3 días</button>
+              <button type="button" data-action="applyFitnessTemplate" data-arg="cardio" class="px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-[11px] font-bold text-slate-200 text-left">🚶 Cardio / Caminata</button>
+              <button type="button" data-action="applyFitnessTemplate" data-arg="movilidad" class="px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700 text-[11px] font-bold text-slate-200 text-left">🧘 Post-turno 12m</button>
             </div>
           </div>
         </div>
@@ -922,7 +992,7 @@
         <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 space-y-2">
           <div class="flex items-center justify-between">
             <h4 class="text-xs font-black text-white">💊 Hábitos & Suplementos Hoy</h4>
-            <button type="button" onclick="openFitnessQuickLogModal()" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-black">+ Registrar cardio/entreno</button>
+            <button type="button" data-action="openFitnessQuickLogModal" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black">+ Registrar cardio/entreno</button>
           </div>
           <div class="flex flex-wrap gap-1.5">${habitChips}</div>
         </div>`;
@@ -931,20 +1001,20 @@
       const diff = Math.round((curW - startW) * 10) / 10;
       const diffTxt = diff > 0 ? `+${diff} kg` : `${diff} kg`;
       const recentW = weightLogs.slice(0, 6).map(w => `<div class="flex justify-between text-[11px] py-1 border-b border-slate-800"><span class="text-slate-400">${esc(w.date)}</span><span class="font-bold text-slate-100">${w.weight} kg${w.waist ? ` · ${w.waist} cm` : ''}</span></div>`).join('');
-      const photosHtml = photos.slice(0, 2).map(ph => `<div class="rounded-xl overflow-hidden border border-slate-700 bg-slate-900"><img src="${ph.dataUrl}" alt="Progreso" class="w-full h-36 object-cover"><div class="p-1 text-center text-[10px] text-slate-300 font-bold">${esc(ph.date)}</div></div>`).join('');
+      const photosHtml = photos.slice(0, 2).map(ph => `<div class="rounded-xl overflow-hidden border border-slate-700 bg-slate-900"><img src="${ph.dataUrl}" alt="Progreso" class="w-full h-36 object-cover"><div class="p-1 text-center text-[11px] text-slate-300 font-bold">${esc(ph.date)}</div></div>`).join('');
 
       bodyHtml = `
         <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 space-y-3">
           <div class="flex items-center justify-between">
             <h4 class="text-xs font-black text-white">⚖️ Control de Peso (🔒 100 % Local)</h4>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">IMC ${imc}</span>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">IMC ${imc}</span>
           </div>
           <div class="grid grid-cols-3 gap-2 text-center">
-            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-white">${curW} kg</strong><span class="text-[10px] text-slate-400">Actual</span></div>
-            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-emerald-400">${diffTxt}</strong><span class="text-[10px] text-slate-400">Cambio</span></div>
-            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-cyan-300">${active.goalWeight || 70} kg</strong><span class="text-[10px] text-slate-400">Meta</span></div>
+            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-white">${curW} kg</strong><span class="text-[11px] text-slate-400">Actual</span></div>
+            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-emerald-400">${diffTxt}</strong><span class="text-[11px] text-slate-400">Cambio</span></div>
+            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-cyan-300">${active.goalWeight || 70} kg</strong><span class="text-[11px] text-slate-400">Meta</span></div>
           </div>
-          <form onsubmit="saveFitnessWeightEntry(event)" class="grid grid-cols-3 gap-1.5">
+          <form data-submit="saveFitnessWeightEntry" class="grid grid-cols-3 gap-1.5">
             <input id="fit-weight-input" type="number" step="0.1" placeholder="Peso kg" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white" required>
             <input id="fit-waist-input" type="number" step="0.5" placeholder="Cintura cm" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white">
             <button type="submit" class="ot-subtab-cyan rounded-lg text-xs font-black text-white">Guardar</button>
@@ -955,9 +1025,9 @@
         <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 space-y-2">
           <h4 class="text-xs font-black text-white">🧮 Calculadora Rápida 1RM</h4>
           <div class="grid grid-cols-3 gap-1.5">
-            <input id="fit-1rm-w" type="number" placeholder="Kg" oninput="calcFitness1RM()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
-            <input id="fit-1rm-r" type="number" placeholder="Reps" oninput="calcFitness1RM()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
-            <button type="button" onclick="calcFitness1RM()" class="bg-slate-800 border border-slate-700 rounded-lg text-xs font-bold text-cyan-300">Calcular</button>
+            <input id="fit-1rm-w" type="number" placeholder="Kg" data-input="calcFitness1RM" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+            <input id="fit-1rm-r" type="number" placeholder="Reps" data-input="calcFitness1RM" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+            <button type="button" data-action="calcFitness1RM" class="bg-slate-800 border border-slate-700 rounded-lg text-xs font-bold text-cyan-300">Calcular</button>
           </div>
           <p id="fit-1rm-out" class="text-[11px] text-slate-300">Calcula tu fuerza máxima y pesos de trabajo.</p>
         </div>
@@ -965,9 +1035,9 @@
         <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 space-y-2">
           <div class="flex items-center justify-between">
             <h4 class="text-xs font-black text-white">📸 Fotos de Progreso (Privadas)</h4>
-            <label class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-emerald-300 cursor-pointer">
+            <label class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-emerald-300 cursor-pointer">
               + Foto
-              <input type="file" accept="image/*" class="hidden" onchange="handleFitnessPhotoUpload(this)">
+              <input type="file" accept="image/*" class="hidden" data-change="handleFitnessPhotoUpload" data-pass="el">
             </label>
           </div>
           <div class="grid grid-cols-2 gap-2">${photosHtml || '<p class="col-span-2 text-[11px] text-slate-400">Guarda tus fotos aquí; nunca salen de tu dispositivo.</p>'}</div>
@@ -976,7 +1046,7 @@
       const weekWater = getWeekDates().map(dIso => {
         const val = Number(waterMap[`${active.id}_${dIso}`] || 0);
         const dayLbl = dIso.slice(8);
-        return `<div class="text-center p-1.5 rounded-lg bg-slate-900/80 border border-slate-800"><div class="text-[10px] text-slate-400">${dayLbl}</div><div class="text-[11px] font-black ${val >= waterTarget ? 'text-sky-300' : 'text-slate-300'}">${(val / 1000).toFixed(1)}L</div></div>`;
+        return `<div class="text-center p-1.5 rounded-lg bg-slate-900/80 border border-slate-800"><div class="text-[11px] text-slate-400">${dayLbl}</div><div class="text-[11px] font-black ${val >= waterTarget ? 'text-sky-300' : 'text-slate-300'}">${(val / 1000).toFixed(1)}L</div></div>`;
       }).join('');
 
       bodyHtml = `
@@ -988,9 +1058,9 @@
             <div class="h-full bg-gradient-to-r from-sky-500 to-cyan-400 transition-all" style="width:${waterPct}%"></div>
           </div>
           <div class="flex items-center justify-center gap-2 pt-1">
-            <button type="button" onclick="addFitnessWater(-250)" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300">-250 ml</button>
-            <button type="button" onclick="addFitnessWater(250)" class="px-4 py-2 rounded-xl ot-subtab-sky text-xs font-black text-white">+250 ml</button>
-            <button type="button" onclick="addFitnessWater(500)" class="px-4 py-2 rounded-xl ot-subtab-cyan text-xs font-black text-white">+500 ml</button>
+            <button type="button" data-action="addFitnessWater" data-arg="-250" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300">-250 ml</button>
+            <button type="button" data-action="addFitnessWater" data-arg="250" class="px-4 py-2 rounded-xl ot-subtab-sky text-xs font-black text-white">+250 ml</button>
+            <button type="button" data-action="addFitnessWater" data-arg="500" class="px-4 py-2 rounded-xl ot-subtab-cyan text-xs font-black text-white">+500 ml</button>
           </div>
         </div>
         <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 space-y-2">
@@ -1006,9 +1076,9 @@
         const sh = getShiftInfoForDate(dIso);
         const trained = logs.some(l => l.date === dIso);
         return `<div class="p-2 rounded-xl border text-center ${trained ? 'bg-emerald-500/20 border-emerald-400' : (sh.isHeavy ? 'bg-amber-950/40 border-amber-500/40' : 'bg-slate-900/70 border-slate-800')}">
-          <div class="text-[10px] font-bold text-slate-400">${dIso.slice(8)}</div>
+          <div class="text-[11px] font-bold text-slate-400">${dIso.slice(8)}</div>
           <div class="text-sm">${trained ? '💪' : (sh.hasShift ? '🕒' : '✨')}</div>
-          <div class="text-[9px] text-slate-300 truncate">${trained ? 'Hecho' : (sh.hasShift ? 'Turno' : 'Libre')}</div>
+          <div class="text-[11px] text-slate-300 truncate">${trained ? 'Hecho' : (sh.hasShift ? 'Turno' : 'Libre')}</div>
         </div>`;
       }).join('');
 
@@ -1020,12 +1090,12 @@
         <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 space-y-2.5">
           <div class="flex items-center justify-between">
             <h4 class="text-xs font-black text-slate-100">📊 Resumen del Mes</h4>
-            <button type="button" onclick="shareFitnessMonthlySummary()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-teal-500/40 text-[10px] font-bold text-teal-300 flex items-center gap-1 active:scale-95"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
+            <button type="button" data-action="shareFitnessMonthlySummary" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-teal-500/40 text-[11px] font-bold text-teal-300 flex items-center gap-1 active:scale-95"><i class="fa-solid fa-share-nodes"></i> Compartir</button>
           </div>
           <div class="grid grid-cols-3 gap-2 text-center">
-            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-emerald-400">${monthLogs.length}</strong><span class="text-[10px] text-slate-400">Sesiones</span></div>
-            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-cyan-300">${totalMin}m</strong><span class="text-[10px] text-slate-400">Tiempo</span></div>
-            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-amber-300">${totalKcal}</strong><span class="text-[10px] text-slate-400">kcal est.</span></div>
+            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-emerald-400">${monthLogs.length}</strong><span class="text-[11px] text-slate-400">Sesiones</span></div>
+            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-cyan-300">${totalMin}m</strong><span class="text-[11px] text-slate-400">Tiempo</span></div>
+            <div class="bg-slate-900/80 p-2 rounded-xl border border-slate-800"><strong class="block text-sm font-black text-amber-300">${totalKcal}</strong><span class="text-[11px] text-slate-400">kcal est.</span></div>
           </div>
         </div>`;
     }
@@ -1034,21 +1104,30 @@
       <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 shadow-lg space-y-3">
         <div class="flex items-start justify-between gap-2.5">
           <div class="flex items-start gap-3 min-w-0 flex-1">
-            <div onclick="openFitnessProfileModal(true)" title="Editar perfil" class="ot-hero-avatar-bills cursor-pointer active:scale-95 transition-transform overflow-hidden">${renderProfileAvatarHtml(active.avatar, true)}</div>
+            <div data-action="openFitnessProfileModal" data-arg="true" title="Editar perfil" class="ot-hero-avatar-bills cursor-pointer active:scale-95 transition-transform overflow-hidden">${renderProfileAvatarHtml(active.avatar || active.avatarId, true)}</div>
             <div class="min-w-0 flex-1">
               <h3 class="text-sm font-black text-slate-100 leading-tight truncate">${esc(active.name)}</h3>
               <p class="text-[11px] text-teal-300 font-bold mt-0.5">💪 ${weekDone} / ${weekTarget} entrenos esta semana</p>
-              <p class="text-[10px] text-slate-400">Peso: ${curW} kg · IMC ${imc} · Agua ${(waterCur / 1000).toFixed(1)}/${(waterTarget / 1000).toFixed(1)}L</p>
+              <p class="text-[11px] text-slate-400">Peso: ${curW} kg · IMC ${imc} · Agua ${(waterCur / 1000).toFixed(1)}/${(waterTarget / 1000).toFixed(1)}L</p>
             </div>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" onclick="openFitnessProfileModal(true)" class="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-[10px] font-bold">Perfil</button>
-            <button type="button" onclick="deleteActiveFitnessProfile()" class="px-2 py-1.5 bg-red-500/15 text-red-300 border border-red-500/40 rounded-lg text-[10px] font-bold" title="Eliminar perfil"><i class="fa-solid fa-trash-can"></i></button>
+            <button type="button" data-action="openFitnessProfileModal" data-arg="true" class="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-[11px] font-bold">Perfil</button>
+            <button type="button" data-action="deleteActiveFitnessProfile" class="px-2 py-1.5 bg-red-500/15 text-red-300 border border-red-500/40 rounded-lg text-[11px] font-bold" title="Eliminar perfil"><i class="fa-solid fa-trash-can"></i></button>
           </div>
         </div>
         <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
           <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all" style="width:${pct}%"></div>
         </div>
+        ${!active.fitnessConfigured ? `
+          <div id="fitness-complete-profile-banner" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-teal-500/10 border border-teal-400/35">
+            <div class="min-w-0">
+              <p class="text-[11px] font-extrabold text-teal-200 leading-tight">Completa tus datos de Fitness</p>
+              <p class="text-[11px] text-slate-400 truncate">Ajusta estatura, peso inicial, meta y objetivo.</p>
+            </div>
+            <button type="button" data-action="openFitnessProfileModal" data-arg="true" class="shrink-0 px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-[11px] font-bold active:scale-95">Completar</button>
+          </div>
+        ` : ''}
       </div>
       ${tabsHtml}
       ${bodyHtml}

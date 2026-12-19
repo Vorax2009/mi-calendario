@@ -28,11 +28,11 @@
   }
 
   function loadAllCycleStore() {
-    try { return JSON.parse(localStorage.getItem(CYCLE_KEY) || '{}') || {}; } catch (_) { return {}; }
+    try { return JSON.parse(window.OmniStore.get(CYCLE_KEY) || '{}') || {}; } catch (_) { return {}; }
   }
 
   function saveAllCycleStore(store) {
-    try { localStorage.setItem(CYCLE_KEY, JSON.stringify(store)); } catch (_) {}
+    try { window.OmniStore.set(CYCLE_KEY, JSON.stringify(store)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('18-health-cycle.js', _err); }
   }
 
   function getPatData(patId) {
@@ -181,7 +181,7 @@
       ...sorted.slice(-6).reverse().map(p => `- Inicio: ${p.startDate}${p.endDate ? ` | Fin: ${p.endDate}` : ''}`)
     ];
     const txt = lines.join('\n');
-    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt); } catch (_) {}
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('18-health-cycle.js', _err); }
     if (typeof showToast === 'function') showToast('Resumen copiado', 'Listo para pegar y mostrar en tu consulta.', 'fa-copy', 'text-emerald-400');
   };
 
@@ -257,7 +257,7 @@
       else if (clsType === 'predicted') styleCls = 'bg-rose-950/35 text-rose-200 border border-dashed border-rose-400/80';
       else if (clsType === 'ovulation') styleCls = 'bg-teal-600 text-white font-black border border-teal-300';
       else if (clsType === 'fertile') styleCls = 'bg-teal-950/60 text-teal-200 border border-teal-500/60';
-      calCells += `<button type="button" onclick="selectCycleCalendarDay('${iso}')" class="h-8 rounded-lg text-[11px] flex items-center justify-center relative ${styleCls} ${isSel ? 'ring-2 ring-white' : ''}">${d}${clsType === 'ovulation' ? '<span class="text-[8px] absolute top-0.5 right-0.5">★</span>' : ''}</button>`;
+      calCells += `<button type="button" data-action="selectCycleCalendarDay" data-arg="${escapeHtml(iso)}" class="h-8 rounded-lg text-[11px] flex items-center justify-center relative ${styleCls} ${isSel ? 'ring-2 ring-white' : ''}">${d}${clsType === 'ovulation' ? '<span class="text-[11px] absolute top-0.5 right-0.5">★</span>' : ''}</button>`;
     }
 
     const contra = data.contraceptive || { type: 'none', time: '21:00', enabled: false };
@@ -286,12 +286,12 @@
     box.innerHTML = `
       <div class="flex items-center justify-between gap-2 px-1">
         <span class="text-[11px] font-bold text-rose-300">${cfg.privateLocalOnly ? '🔒 Privado (solo en este celular)' : '☁️ Visible en tu Sala'}</span>
-        <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300">${cfg.goal === 'fertile' ? '✨ Modo Ventana Fértil' : '🌸 Seguir ciclo'}</span>
+        <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300">${cfg.goal === 'fertile' ? '✨ Modo Ventana Fértil' : '🌸 Seguir ciclo'}</span>
       </div>
 
       <div class="flex bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 text-center text-xs">
-        <button type="button" onclick="setCycleSubTab('today')" class="flex-1 py-1.5 rounded-lg font-bold transition-all ${cycleSubTab === 'today' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}">🌸 Hoy y Calendario</button>
-        <button type="button" onclick="setCycleSubTab('stats')" class="flex-1 py-1.5 rounded-lg font-bold transition-all ${cycleSubTab === 'stats' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}">📊 Estadísticas</button>
+        <button type="button" data-action="setCycleSubTab" data-arg="today" class="flex-1 py-1.5 rounded-lg font-bold transition-all ${cycleSubTab === 'today' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}">🌸 Hoy y Calendario</button>
+        <button type="button" data-action="setCycleSubTab" data-arg="stats" class="flex-1 py-1.5 rounded-lg font-bold transition-all ${cycleSubTab === 'stats' ? 'bg-rose-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}">📊 Estadísticas</button>
       </div>
 
       ${cycleSubTab === 'today' ? `
@@ -303,7 +303,7 @@
             </svg>
             <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
               <span class="text-lg font-black text-white leading-none">${cycleDayNum || '—'}</span>
-              <span class="text-[9px] font-bold text-slate-300 mt-0.5">Día ciclo</span>
+              <span class="text-[11px] font-bold text-slate-300 mt-0.5">Día ciclo</span>
             </div>
           </div>
           <div class="min-w-0 flex-1 space-y-2">
@@ -311,7 +311,7 @@
               <div class="text-sm font-black text-white leading-tight">${headlineTxt}</div>
               <div class="text-[11px] font-bold text-teal-300 mt-0.5">${fertLabel}</div>
             </div>
-            <button type="button" onclick="toggleHealthPeriodToday()" class="w-full py-2 px-3 rounded-xl ${isOngoing ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-rose-600 hover:bg-rose-500'} text-white text-xs font-black shadow active:scale-95">
+            <button type="button" data-action="toggleHealthPeriodToday" class="w-full py-2 px-3 rounded-xl ${isOngoing ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-rose-600 hover:bg-rose-500'} text-white text-xs font-black shadow active:scale-95">
               ${isOngoing ? '✓ Terminó mi periodo' : '🩸 Tengo mi periodo'}
             </button>
           </div>
@@ -320,47 +320,47 @@
         <div class="bg-[#1e2733] border border-slate-700/60 rounded-2xl p-3.5 space-y-2.5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-black text-slate-100">Señales del ${selectedCycleDay === t ? 'día de hoy' : fmtShortEs(selectedCycleDay)}</span>
-            <button type="button" onclick="toggleCycleDayPeriodMark('${selectedCycleDay}')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-[10px] font-bold text-rose-200 active:scale-95">
+            <button type="button" data-action="toggleCycleDayPeriodMark" data-arg="${escapeHtml(selectedCycleDay)}" class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-[11px] font-bold text-rose-200 active:scale-95">
               ${sorted.some(p => p.startDate === selectedCycleDay) ? '✕ Quitar inicio' : '🩸 Marcar inicio aquí'}
             </button>
           </div>
           <div class="space-y-1.5">
-            <div class="text-[10px] font-bold text-slate-400">Flujo</div>
+            <div class="text-[11px] font-bold text-slate-400">Flujo</div>
             <div class="flex flex-wrap gap-1.5">
-              ${['Ligero', 'Normal', 'Intenso'].map(v => `<button type="button" onclick="setCycleDailySignal('flow','${v}')" class="${chipCls(dayLog.flow === v, 'bg-rose-600')}">${v}</button>`).join('')}
+              ${['Ligero', 'Normal', 'Intenso'].map(v => `<button type="button" data-action="setCycleDailySignal" data-args="[&quot;flow&quot;,&quot;${v}&quot;]" class="${chipCls(dayLog.flow === v, 'bg-rose-600')}">${v}</button>`).join('')}
             </div>
           </div>
           <div class="space-y-1.5">
-            <div class="text-[10px] font-bold text-slate-400">Ánimo</div>
+            <div class="text-[11px] font-bold text-slate-400">Ánimo</div>
             <div class="flex flex-wrap gap-1.5">
-              ${['Feliz', 'Sensible', 'Tensa', 'Cansada'].map(v => `<button type="button" onclick="setCycleDailySignal('mood','${v}')" class="${chipCls(dayLog.mood === v, 'bg-amber-600')}">${v}</button>`).join('')}
+              ${['Feliz', 'Sensible', 'Tensa', 'Cansada'].map(v => `<button type="button" data-action="setCycleDailySignal" data-args="[&quot;mood&quot;,&quot;${v}&quot;]" class="${chipCls(dayLog.mood === v, 'bg-amber-600')}">${v}</button>`).join('')}
             </div>
           </div>
           <div class="space-y-1.5">
-            <div class="text-[10px] font-bold text-slate-400">Síntomas</div>
+            <div class="text-[11px] font-bold text-slate-400">Síntomas</div>
             <div class="flex flex-wrap gap-1.5">
-              ${['Cólicos', 'SPM', 'Dolor cabeza', 'Hinchazón'].map(v => `<button type="button" onclick="setCycleDailySignal('symptoms','${v}')" class="${chipCls(Array.isArray(dayLog.symptoms) && dayLog.symptoms.includes(v), 'bg-indigo-600')}">${v}</button>`).join('')}
+              ${['Cólicos', 'SPM', 'Dolor cabeza', 'Hinchazón'].map(v => `<button type="button" data-action="setCycleDailySignal" data-args="[&quot;symptoms&quot;,&quot;${v}&quot;]" class="${chipCls(Array.isArray(dayLog.symptoms) && dayLog.symptoms.includes(v), 'bg-indigo-600')}">${v}</button>`).join('')}
             </div>
           </div>
           <div class="space-y-1.5">
-            <div class="text-[10px] font-bold text-slate-400">Sueño</div>
+            <div class="text-[11px] font-bold text-slate-400">Sueño</div>
             <div class="flex flex-wrap gap-1.5">
-              ${['6h', '7h', '8h', '9h'].map(v => `<button type="button" onclick="setCycleDailySignal('sleepHours','${v}')" class="${chipCls(dayLog.sleepHours === v, 'bg-sky-600')}">${v}</button>`).join('')}
+              ${['6h', '7h', '8h', '9h'].map(v => `<button type="button" data-action="setCycleDailySignal" data-args="[&quot;sleepHours&quot;,&quot;${v}&quot;]" class="${chipCls(dayLog.sleepHours === v, 'bg-sky-600')}">${v}</button>`).join('')}
             </div>
           </div>
         </div>
 
         <div class="bg-[#1e2733] border border-slate-700/60 rounded-2xl p-3.5 space-y-2.5">
           <div class="flex items-center justify-between">
-            <button type="button" onclick="shiftCycleCalendarMonth(-1)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold">‹</button>
+            <button type="button" data-action="shiftCycleCalendarMonth" data-arg="-1" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold">‹</button>
             <span class="text-xs font-black text-slate-100 capitalize">${mName}</span>
-            <button type="button" onclick="shiftCycleCalendarMonth(1)" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold">›</button>
+            <button type="button" data-action="shiftCycleCalendarMonth" data-arg="1" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold">›</button>
           </div>
-          <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
+          <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400">
             <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
           </div>
           <div class="grid grid-cols-7 gap-1">${calCells}</div>
-          <div class="flex flex-wrap gap-3 pt-1 text-[10px] text-slate-300">
+          <div class="flex flex-wrap gap-3 pt-1 text-[11px] text-slate-300">
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span>Periodo real</span>
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border border-dashed border-rose-400 inline-block"></span>Estimado</span>
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-teal-500 inline-block"></span>Ventana fértil / ★ Ovulación</span>
@@ -370,15 +370,15 @@
         <div class="grid grid-cols-3 gap-2 text-center">
           <div class="bg-[#1e2733] border border-slate-700/60 rounded-xl p-2.5">
             <strong class="block text-sm font-black text-rose-300">${avgCycle} días</strong>
-            <span class="text-[10px] text-slate-400 font-semibold">Ciclo prom.</span>
+            <span class="text-[11px] text-slate-400 font-semibold">Ciclo prom.</span>
           </div>
           <div class="bg-[#1e2733] border border-slate-700/60 rounded-xl p-2.5">
             <strong class="block text-sm font-black text-rose-400">${avgPeriod} días</strong>
-            <span class="text-[10px] text-slate-400 font-semibold">Periodo prom.</span>
+            <span class="text-[11px] text-slate-400 font-semibold">Periodo prom.</span>
           </div>
           <div class="bg-[#1e2733] border border-slate-700/60 rounded-xl p-2.5">
             <strong class="block text-sm font-black text-teal-300">6 días</strong>
-            <span class="text-[10px] text-slate-400 font-semibold">Ventana fértil</span>
+            <span class="text-[11px] text-slate-400 font-semibold">Ventana fértil</span>
           </div>
         </div>
 
@@ -395,18 +395,18 @@
               <input id="ot-cyc-contra-en" type="checkbox" ${contra.enabled ? 'checked' : ''} class="w-4 h-4 accent-teal-500">
               <span>Recordatorio diario activo</span>
             </label>
-            <button type="button" onclick="saveCycleContraceptive()" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold">Guardar</button>
+            <button type="button" data-action="saveCycleContraceptive" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold">Guardar</button>
           </div>
         </div>
 
         <div class="bg-[#1e2733] border border-slate-700/60 rounded-2xl p-3.5 space-y-2.5">
           <div class="text-xs font-black text-slate-100">📊 Historial de ciclos</div>
           ${historyBars || '<div class="text-xs text-slate-400 text-center py-3">Aún no hay ciclos registrados.</div>'}
-          <button type="button" onclick="exportCycleSummaryText()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow active:scale-95">📄 Copiar resumen para ginecólogo</button>
+          <button type="button" data-action="exportCycleSummaryText" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow active:scale-95">📄 Copiar resumen para ginecólogo</button>
         </div>
       `}
 
-      <p class="text-[10px] text-slate-400 text-center px-2 leading-relaxed">
+      <p class="text-[11px] text-slate-400 text-center px-2 leading-relaxed">
         Las fechas y ventanas fértiles son estimaciones estadísticas basadas en tus registros; no reemplazan orientación médica ni constituyen un método anticonceptivo.
       </p>
     `;

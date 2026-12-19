@@ -4,9 +4,14 @@
 (function () {
   function readJSON(key, fallback) {
     try {
-      const raw = localStorage.getItem(key);
+      const raw = window.OmniStore.get(key);
       return raw ? (JSON.parse(raw) || fallback) : fallback;
     } catch (_) { return fallback; }
+  }
+
+  function readArrayJSON(key) {
+    const val = readJSON(key, []);
+    return Array.isArray(val) ? val : [];
   }
 
   function todayISO(offset) {
@@ -34,39 +39,51 @@
     }
 
     // 2. Fitness & Agua
-    const fitProfs = readJSON('omnitask_fitness_profiles_v1', []);
-    const activeFitId = localStorage.getItem('omnitask_fitness_active_v1') || (fitProfs[0] && fitProfs[0].id) || '';
-    const fitProf = fitProfs.find(p => p.id === activeFitId) || fitProfs[0] || null;
+    const fitProfs = readArrayJSON('omnitask_fitness_profiles_v1');
+    const activeFitId = window.OmniStore.get('omnitask_fitness_active_v1') || (fitProfs[0] && fitProfs[0].id) || '';
+    const fitProf = fitProfs.find(p => p && p.id === activeFitId) || fitProfs[0] || null;
     const waterMap = readJSON('omnitask_fitness_water_v1', {});
     const waterCur = fitProf ? Number(waterMap[`${fitProf.id}_${today}`] || 0) : 0;
     const waterTarget = fitProf ? (Number(fitProf.waterTargetMl) || 2000) : 2000;
-    const fitLogs = readJSON('omnitask_fitness_logs_v1', []);
-    const fitStreak = fitProf ? new Set(fitLogs.filter(l => l.profileId === fitProf.id).slice(0, 7).map(l => l.date)).size : 0;
+    const fitLogs = readArrayJSON('omnitask_fitness_logs_v1');
+    const fitStreak = fitProf ? new Set(fitLogs.filter(l => l && l.profileId === fitProf.id).slice(0, 7).map(l => l.date)).size : 0;
     const fitTarget = fitProf ? (Number(fitProf.weeklyTarget) || 4) : 4;
 
     // 3. Medicinas de Hoy (mimedicina_meds_v2)
-    const meds = readJSON('mimedicina_meds_v2', []);
-    const medLines = meds.slice(0, 3).map(m => `💊 ${m.time || (Array.isArray(m.times) && m.times[0]) || ''} ${m.name || 'Medicina'}`.trim());
+    const meds = readArrayJSON('mimedicina_meds_v2');
+    const medLogsMap = readJSON('mimedicina_logs_v2', {});
+    let medLines = [];
+    if (typeof getDosesForMedDate === 'function') {
+      const todayDoses = getDosesForMedDate(today, true, false) || [];
+      medLines = todayDoses.slice(0, 3).map(d => {
+        const taken = !!medLogsMap[`${today}_${d.doseId}`];
+        return `${taken ? '✅' : '💊'} ${d.time || ''} ${(d.med && d.med.name) || 'Medicina'}`.trim();
+      });
+    } else {
+      medLines = meds.slice(0, 3).map(m => `💊 ${m.time || (Array.isArray(m.times) && m.times[0]) || ''} ${m.name || 'Medicina'}`.trim());
+    }
 
     // 4. Finanzas / Cuentas (cal_bills_v1)
-    const bills = readJSON('cal_bills_v1', []).filter(b => b && !b.paid);
+    const bills = readArrayJSON('cal_bills_v1').filter(b => b && !b.paid);
     const totalPending = bills.reduce((s, b) => s + (Number(b.amount) || 0), 0);
     const billLines = bills.slice(0, 3).map(b => `💸 ${b.title || b.name || 'Cuenta'} · $${Number(b.amount || 0).toLocaleString('es-CL')}`);
 
     // 5. Mascotas (cal_pets_v1)
-    const pets = readJSON('cal_pets_v1', []);
-    const pet = pets[0] || null;
-    const petEvents = readJSON('omnitask_pet_events_v1', []);
-    const lastPetEv = pet ? petEvents.find(e => e.petId === pet.id) : null;
+    const pets = readArrayJSON('cal_pets_v1');
+    const widgetPetId = window.OmniStore.get('omnitask_widget_pet_id') || '';
+    const pet = (widgetPetId && pets.find(p => p && p.id === widgetPetId)) || pets[0] || null;
+    const petEvents = readArrayJSON('omnitask_pet_events_v1');
+    const lastPetEv = pet ? petEvents.find(e => e && e.petId === pet.id) : null;
 
     // 6. Ciclo (Discreto - mimedicina_patients_v1)
-    const patients = readJSON('mimedicina_patients_v1', []);
+    const rawPatients = readJSON('mimedicina_patients_v1', []);
+    const patients = Array.isArray(rawPatients) ? rawPatients : (rawPatients && Array.isArray(rawPatients.patients) ? rawPatients.patients : []);
     const cycPat = patients.find(p => p && p.cycleConfig && p.cycleConfig.enabled);
     const cycTitle = cycPat ? '🌸 Bienestar' : '🌸 Ciclo';
     const cycLine1 = cycPat ? 'Seguimiento activo (privado)' : 'Activa Ciclo en Salud';
 
     // 7. Vehículo (cal_vehicles_v1)
-    const vehs = readJSON('cal_vehicles_v1', []);
+    const vehs = readArrayJSON('cal_vehicles_v1');
     const veh = vehs[0] || null;
     const vehName = veh ? (`${veh.brand || ''} ${veh.model || veh.name || ''}`.trim() || 'Vehículo') : '';
 
@@ -108,7 +125,7 @@
         btn1Label: '+250 ml 💧', btn1Act: 'fit_water_250',
         btn2Label: '🏋️ Entrenar', btn2Act: 'open_fitness'
       },
-      meds: { title: '💊 Medicinas Hoy', sub: `${meds.length} activas`, rows: medLines.length ? medLines : ['✅ Sin tomas pendientes'], tab: 'meds' },
+      meds: { title: '💊 Medicinas Hoy', sub: `${meds.length} activas`, rows: medLines.length ? medLines : ['✅ Sin tomas pendientes'], tab: 'meds', btn1Label: '✓ Tomar dosis', btn1Act: 'med_take_next', btn2Label: '💊 Abrir', btn2Act: 'open_meds' },
       bills: { title: '💸 Cuentas del Mes', sub: `$${totalPending.toLocaleString('es-CL')}`, rows: billLines.length ? billLines : ['✅ Todas pagadas'], tab: 'bills' },
       pets: {
         title: pet ? `🐾 ${pet.name}` : '🐾 Mascotas',
@@ -139,7 +156,7 @@
     try {
       if (!window.OmniTaskNative || typeof window.OmniTaskNative.updateSuiteWidgetData !== 'function') return;
       window.OmniTaskNative.updateSuiteWidgetData(JSON.stringify(buildSuitePayload()));
-    } catch (_) {}
+    } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('20-widget-suite-sync.js', _err); }
   };
 
   function scheduleSync() {
@@ -155,26 +172,43 @@
       arr.forEach(act => {
         if (!act || !act.action) return;
         if (act.action === 'fit_water_250') {
-          const fitProfs = readJSON('omnitask_fitness_profiles_v1', []);
-          const pid = localStorage.getItem('omnitask_fitness_active_v1') || (fitProfs[0] && fitProfs[0].id);
+          const fitProfs = readArrayJSON('omnitask_fitness_profiles_v1');
+          const pid = window.OmniStore.get('omnitask_fitness_active_v1') || (fitProfs[0] && fitProfs[0].id);
           if (pid) {
             const wMap = readJSON('omnitask_fitness_water_v1', {});
             const k = `${pid}_${today}`;
             wMap[k] = Number(wMap[k] || 0) + 250;
-            localStorage.setItem('omnitask_fitness_water_v1', JSON.stringify(wMap));
+            window.OmniStore.set('omnitask_fitness_water_v1', JSON.stringify(wMap));
+          }
+        } else if (act.action === 'med_take_next') {
+          if (typeof getDosesForMedDate === 'function' && typeof toggleDoseLog === 'function') {
+            const mLogs = readJSON('mimedicina_logs_v2', {});
+            const dList = (getDosesForMedDate(today, true, false) || []).filter(d => d && d.doseId && !mLogs[`${today}_${d.doseId}`]);
+            if (dList.length) {
+              const dt = new Date(Number(act.ts || Date.now()));
+              const tapMins = dt.getHours() * 60 + dt.getMinutes();
+              dList.sort((a, b) => {
+                const [ah, am] = String(a.time || '00:00').split(':').map(Number);
+                const [bh, bm] = String(b.time || '00:00').split(':').map(Number);
+                return Math.abs((ah * 60 + am) - tapMins) - Math.abs((bh * 60 + bm) - tapMins);
+              });
+              toggleDoseLog(today, dList[0].doseId);
+            }
           }
         } else if (act.action === 'pet_food' || act.action === 'pet_walk') {
-          const pets = readJSON('cal_pets_v1', []);
-          if (pets[0]) {
-            const evs = readJSON('omnitask_pet_events_v1', []);
+          const pets = readArrayJSON('cal_pets_v1');
+          const wPid = window.OmniStore.get('omnitask_widget_pet_id') || '';
+          const targetPet = (wPid && pets.find(p => p && p.id === wPid)) || pets[0];
+          if (targetPet) {
+            const evs = readArrayJSON('omnitask_pet_events_v1');
             evs.unshift({
               id: 'pew_' + Date.now().toString(36),
-              petId: pets[0].id,
+              petId: targetPet.id,
               type: act.action === 'pet_food' ? 'Alimento' : 'Paseo',
               date: today,
               notes: 'Registrado desde widget'
             });
-            localStorage.setItem('omnitask_pet_events_v1', JSON.stringify(evs));
+            window.OmniStore.set('omnitask_pet_events_v1', JSON.stringify(evs));
           }
         }
       });
@@ -182,7 +216,7 @@
         window.OmniTaskNative.clearSuiteWidgetPendingActions();
       }
       window.syncOmniTaskSuiteWidgets();
-    } catch (_) {}
+    } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('20-widget-suite-sync.js', _err); }
   };
 
   // Auto-sync cuando cambia localStorage o la app vuelve a primer plano
@@ -192,7 +226,7 @@
       origSetItem.apply(this, arguments);
       if (k && k !== 'omnitask_update_dismissed') scheduleSync();
     };
-  } catch (_) {}
+  } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('20-widget-suite-sync.js', _err); }
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) scheduleSync();

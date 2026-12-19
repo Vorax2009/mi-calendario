@@ -40,7 +40,7 @@
         valarmAllDay: '-PT4H,PT9H'
       };
       try {
-        const raw = localStorage.getItem(GCAL_EXPORT_PREFS_KEY);
+        const raw = window.OmniStore.get(GCAL_EXPORT_PREFS_KEY);
         if (!raw) return defaults;
         const parsed = JSON.parse(raw);
         return Object.assign({}, defaults, parsed && typeof parsed === 'object' ? parsed : {});
@@ -60,7 +60,7 @@
         valarmMeds: document.getElementById('gcal-valarm-meds')?.value || '-PT10M,-PT0M',
         valarmAllDay: document.getElementById('gcal-valarm-allday')?.value || '-PT4H,PT9H'
       };
-      try { localStorage.setItem(GCAL_EXPORT_PREFS_KEY, JSON.stringify(prefs)); } catch (e) {}
+      try { window.OmniStore.set(GCAL_EXPORT_PREFS_KEY, JSON.stringify(prefs)); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('24-ics-calendar.js', e); }
       return prefs;
     }
 

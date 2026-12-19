@@ -7,14 +7,14 @@
         const list = Array.isArray(listOpt) ? listOpt : loadVehicles();
         if (!list.length) return '';
         try {
-          const saved = localStorage.getItem(ACTIVE_VEH_KEY);
+          const saved = window.OmniStore.get(ACTIVE_VEH_KEY);
           if (saved && list.some(v => v && v.id === saved)) return saved;
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('07-vehicles.js', _err); }
         return list[0].id;
       };
 
       window.selectVehicleProfile = function (id) {
-        try { localStorage.setItem(ACTIVE_VEH_KEY, id); } catch (_) {}
+        try { window.OmniStore.set(ACTIVE_VEH_KEY, id); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('07-vehicles.js', _err); }
         if (typeof window.renderVehiclesView === 'function') window.renderVehiclesView();
       };
 
@@ -25,7 +25,7 @@
           m.id = 'veh-confirm-modal';
           m.className = 'ot-v117-modal-bg hidden';
           m.style.cssText = 'position:fixed;inset:0;z-index:95;background:rgba(2,6,23,0.82);align-items:center;justify-content:center;padding:16px;';
-          m.onclick = function (e) { if (e.target === m) { m.classList.add('hidden'); m.style.display = 'none'; } };
+          window.otSetClick(m, function (e) { if (e.target === m) { m.classList.add('hidden'); m.style.display = 'none'; } });
           m.innerHTML = `
             <div class="ot-v117-card w-full max-w-sm p-4 space-y-3" style="background:#0f172a;border:1px solid #334155;border-radius:16px;box-shadow:0 24px 48px rgba(0,0,0,0.65);">
               <h3 id="veh-conf-title" class="text-sm font-black text-rose-300"></h3>
@@ -39,11 +39,11 @@
         }
         document.getElementById('veh-conf-title').textContent = titleTxt;
         document.getElementById('veh-conf-body').textContent = bodyTxt;
-        document.getElementById('veh-conf-cancel').onclick = () => { m.classList.add('hidden'); m.style.display = 'none'; };
-        document.getElementById('veh-conf-ok').onclick = () => {
+        window.otSetClick(document.getElementById('veh-conf-cancel'), () => { m.classList.add('hidden'); m.style.display = 'none'; });
+        window.otSetClick(document.getElementById('veh-conf-ok'), () => {
           m.classList.add('hidden'); m.style.display = 'none';
           if (typeof onConfirm === 'function') onConfirm();
-        };
+        });
         m.classList.remove('hidden');
         m.style.display = 'flex';
       }
@@ -58,9 +58,9 @@
             () => {
               const remaining = owners.filter(o => o.id !== actOwn.id);
               try {
-                localStorage.setItem(VEH_OWNERS_KEY, JSON.stringify(remaining));
-                localStorage.setItem(VEH_ACTIVE_OWNER_KEY, remaining[0] ? remaining[0].id : '');
-              } catch (_) {}
+                window.OmniStore.set(VEH_OWNERS_KEY, JSON.stringify(remaining));
+                window.OmniStore.set(VEH_ACTIVE_OWNER_KEY, remaining[0] ? remaining[0].id : '');
+              } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('07-vehicles.js', _err); }
               if (typeof window.renderVehiclesView === 'function') window.renderVehiclesView();
             }
           );
@@ -89,25 +89,41 @@
             bar.innerHTML = list.map(v => {
               const vIcon = v.vehicleType || '🚗';
               const vTitle = getVehicleDisplayTitle(v);
-              return `<button type="button" onclick="selectVehicleProfile(${jsArg(v.id)})" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all active:scale-95 ${v.id === active.id ? 'bg-sky-600 text-white shadow' : 'bg-[#1e2733] text-slate-300 border border-slate-700/60'}">
+              return `<button type="button" data-action="selectVehicleProfile" data-arg="${escapeHtml(v.id)}" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all active:scale-95 ${v.id === active.id ? 'bg-sky-600 text-white shadow' : 'bg-[#1e2733] text-slate-300 border border-slate-700/60'}">
                 ${(v.avatarId && v.avatarId !== 'emoji' && window.getOmniTaskAvatarHtml) ? window.getOmniTaskAvatarHtml(v.avatarId, escapeHtml(vIcon), 18) : `<span>${escapeHtml(vIcon)}</span>`}<span>${escapeHtml(vTitle)}</span>
               </button>`;
-            }).join('') + `<button type="button" onclick="openVehicleModal()" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-900/80 text-sky-300 border border-sky-500/40 active:scale-95 ml-auto shrink-0">+ Otro vehículo</button>`;
+            }).join('') + `<button type="button" data-action="openVehicleModal" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-900/80 text-sky-300 border border-sky-500/40 active:scale-95 ml-auto shrink-0">+ Otro vehículo</button>`;
           }
         }
         const actOwn = getActiveVehOwner();
         const ownersList = getVehOwners();
         if (bar && ownersList.length > 0) {
-          if (ownersList.length === 1 && list.length === 0) {
+          if (ownersList.length <= 1) {
+            bar.innerHTML = '';
             bar.classList.add('hidden');
           } else {
-            bar.classList.remove('hidden');
-            bar.innerHTML = ownersList.map(o => {
+            const pillsHtml = ownersList.map(o => {
               const isOn = actOwn && o.id === actOwn.id;
               const avHtml = (o.avatarId && o.avatarId !== 'emoji' && window.getOmniTaskAvatarHtml)
                 ? window.getOmniTaskAvatarHtml(o.avatarId, '🧑', 18) : '<span>🧑</span>';
-              return `<button type="button" onclick="selectVehOwnerProfile(${jsArg(o.id)})" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all active:scale-95 ${isOn ? 'bg-sky-600 text-white shadow' : 'bg-[#1e2733] text-slate-300 border border-slate-700/60'}">${avHtml}<span>${escapeHtml(o.name)}</span></button>`;
-            }).join('') + `<button type="button" onclick="openVehOwnerProfileModal(false)" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-900/80 text-sky-300 border border-sky-500/40 active:scale-95 ml-auto shrink-0">+ Perfil</button>`;
+              return `<button type="button" data-action="selectVehOwnerProfile" data-arg="${escapeHtml(o.id)}" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all active:scale-95 ${isOn ? 'bg-sky-600 text-white shadow' : 'bg-[#1e2733] text-slate-300 border border-slate-700/60'}">${avHtml}<span>${escapeHtml(o.name)}</span></button>`;
+            }).join('');
+            const activeAv = (actOwn && actOwn.avatarId && actOwn.avatarId !== 'emoji' && window.getOmniTaskAvatarHtml)
+              ? window.getOmniTaskAvatarHtml(actOwn.avatarId, '🧑', 18) : '<span>🧑</span>';
+            if (typeof window.otRenderCollapsibleProfileBar === 'function') {
+              window.otRenderCollapsibleProfileBar(bar, {
+                activeName: (actOwn && actOwn.name) || 'Vehículos',
+                activeAvatarHtml: activeAv,
+                count: ownersList.length,
+                hideWhenSingle: true,
+                defaultExpanded: true,
+                pillsHtml,
+                rerender: window.renderVehiclesView
+              });
+            } else {
+              bar.classList.remove('hidden');
+              bar.innerHTML = pillsHtml;
+            }
           }
         }
         if (actOwn) {
@@ -185,13 +201,13 @@
 
       function loadVehicles() {
         try {
-          const arr = JSON.parse(localStorage.getItem(VEHICLES_KEY) || '[]');
+          const arr = JSON.parse(window.OmniStore.get(VEHICLES_KEY) || '[]');
           return Array.isArray(arr) ? arr : [];
         } catch (e) { return []; }
       }
 
       function saveVehicles(list) {
-        try { localStorage.setItem(VEHICLES_KEY, JSON.stringify(list)); } catch (e) { if (typeof showToast === 'function') showToast('Error al guardar', 'No hay espacio suficiente en el almacenamiento local.', 'fa-triangle-exclamation', 'text-rose-400'); }
+        try { window.OmniStore.set(VEHICLES_KEY, JSON.stringify(list)); } catch (e) { if (typeof showToast === 'function') showToast('Error al guardar', 'No hay espacio suficiente en el almacenamiento local.', 'fa-triangle-exclamation', 'text-rose-400'); }
       }
 
       function nextDateForMonthEnd(monthNum) {
@@ -221,7 +237,7 @@
       }
 
       window.autoCalcVehiclePrtFromPlate = function () {
-        try { if (typeof getActiveHolidayCountryCode === "function" && getActiveHolidayCountryCode() !== "CL") return; } catch (_) {}
+        try { if (typeof getActiveHolidayCountryCode === "function" && getActiveHolidayCountryCode() !== "CL") return; } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('07-vehicles.js', _err); }
         const plate = (document.getElementById('veh-plate')?.value || '').trim().toUpperCase();
         const hint = document.getElementById('veh-prt-hint');
         const prtInput = document.getElementById('veh-prt-date');
@@ -247,13 +263,13 @@
 
       function getVehOwners() {
         try {
-          const arr = JSON.parse(localStorage.getItem(VEH_OWNERS_KEY) || '[]');
+          const arr = JSON.parse(window.OmniStore.get(VEH_OWNERS_KEY) || '[]');
           if (Array.isArray(arr) && arr.length) return arr;
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('07-vehicles.js', _err); }
         const list = loadVehicles();
         if (list.length) {
           const def = [{ id: 'vo_1', name: list[0].owner || 'Mis Vehículos', avatarId: list[0].avatarId || 'emoji' }];
-          try { localStorage.setItem(VEH_OWNERS_KEY, JSON.stringify(def)); localStorage.setItem(VEH_ACTIVE_OWNER_KEY, 'vo_1'); } catch (_) {}
+          try { window.OmniStore.set(VEH_OWNERS_KEY, JSON.stringify(def)); window.OmniStore.set(VEH_ACTIVE_OWNER_KEY, 'vo_1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('07-vehicles.js', _err); }
           return def;
         }
         return [];
@@ -261,11 +277,11 @@
       function getActiveVehOwner() {
         const owners = getVehOwners();
         if (!owners.length) return null;
-        const aid = localStorage.getItem(VEH_ACTIVE_OWNER_KEY);
+        const aid = window.OmniStore.get(VEH_ACTIVE_OWNER_KEY);
         return owners.find(o => o.id === aid) || owners[0];
       }
       window.selectVehOwnerProfile = function (id) {
-        try { localStorage.setItem(VEH_ACTIVE_OWNER_KEY, String(id)); } catch (_) {}
+        try { window.OmniStore.set(VEH_ACTIVE_OWNER_KEY, String(id)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('07-vehicles.js', _err); }
         if (typeof window.renderVehiclesView === 'function') window.renderVehiclesView();
       };
       window.openVehOwnerProfileModal = function (isEdit) {
@@ -308,13 +324,27 @@
           owners.push({ id: savedId, name, avatarId: avId });
         }
         try {
-          localStorage.setItem(VEH_OWNERS_KEY, JSON.stringify(owners));
-          localStorage.setItem(VEH_ACTIVE_OWNER_KEY, savedId);
-        } catch (_) {}
+          window.OmniStore.set(VEH_OWNERS_KEY, JSON.stringify(owners));
+          window.OmniStore.set(VEH_ACTIVE_OWNER_KEY, savedId);
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('07-vehicles.js', _err); }
         window.closeVehOwnerProfileModal();
         if (typeof window.renderVehiclesView === 'function') window.renderVehiclesView();
       };
 
+      window.updateVehicleKmQuick = function (id) {
+        const list = loadVehicles();
+        const item = list.find(x => x.id === id);
+        if (!item) return;
+        const val = window.prompt('Kilometraje actual (km):', item.currentKm ? String(item.currentKm) : '');
+        if (val === null) return;
+        const n = parseInt(String(val).replace(/[^0-9]/g, ''), 10);
+        if (!Number.isFinite(n) || n < 0) return;
+        item.currentKm = n;
+        item.updatedAt = Date.now();
+        saveVehicles(list);
+        renderVehiclesView();
+        if (typeof showToast === 'function') showToast('Kilometraje actualizado', `${item.name}: ${n.toLocaleString('es-CL')} km`, 'fa-gauge-high', 'text-sky-400');
+      };
       window.openVehicleModal = function (id = null) {
         const modal = document.getElementById('vehicle-form-modal');
         if (!modal) return;
@@ -393,7 +423,7 @@
         const obj = { id, name, plate, brand, model, year, vehicleType, ownerName, avatarId, prtDate, permisoDate, soapDate, oilDate, currentKm, nextOilKm, alarmEnabled, alarmTime, updatedAt: Date.now(), history: existingHistory };
         if (idx >= 0) list[idx] = obj;
         else list.push(obj);
-        try { localStorage.setItem(ACTIVE_VEH_KEY, id); } catch (_) {}
+        try { window.OmniStore.set(ACTIVE_VEH_KEY, id); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('07-vehicles.js', _err); }
         saveVehicles(list); if (typeof window.scheduleAutoNativeAlarmsRefresh === 'function') window.scheduleAutoNativeAlarmsRefresh();
         if (alarmEnabled !== false && window.OmniTaskNative && typeof window.OmniTaskNative.scheduleAlarm === 'function') {
           try {
@@ -410,7 +440,7 @@
                 window.OmniTaskNative.scheduleAlarm(dayMs, `🚗 Vence hoy: ${lbl}`, `${name}${plate ? ' (' + plate + ')' : ''}.`, `veh_${tag}_day_${id}`);
               }
             });
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('07-vehicles.js', _err); }
         }
         closeVehicleModal();
         renderVehiclesView();
@@ -432,18 +462,27 @@
         const maxD = new Date(ny, m, 0).getDate();
         return `${ny}-${String(m).padStart(2, '0')}-${String(Math.min(d, maxD)).padStart(2, '0')}`;
       }
+      function shiftIsoDateMonths(iso, deltaMonths) {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+        const [y, m, d] = iso.split('-').map(Number);
+        const target = new Date(y, m - 1 + deltaMonths, 1);
+        const maxD = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+        return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d, maxD)).padStart(2, '0')}`;
+      }
 
       window.closeVehicleCompleteModal = function () {
         const modal = document.getElementById('vehicle-complete-modal');
         if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
       };
 
-      window.renewVehicleItemOneYear = function (id, field) {
+      window.renewVehicleItemOneYear = function (id, field, months) {
+        const addMonths = Number(months) === 6 ? 6 : 12;
+        window._vehRenewMonths = addMonths;
         const listCheck = loadVehicles();
         const vCheck = listCheck.find(x => x.id === id);
         if (!vCheck || !vCheck[field] || !/^\d{4}-\d{2}-\d{2}$/.test(vCheck[field])) return;
         const label = VEH_FIELD_LABELS[field] || field;
-        const nextPreview = shiftIsoDateYears(vCheck[field], 1);
+        const nextPreview = addMonths === 6 ? shiftIsoDateMonths(vCheck[field], 6) : shiftIsoDateYears(vCheck[field], 1);
         const nowDt = new Date();
         const todayIso = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, '0')}-${String(nowDt.getDate()).padStart(2, '0')}`;
 
@@ -471,7 +510,11 @@
         if (!v || !v[field] || !/^\d{4}-\d{2}-\d{2}$/.test(v[field])) { closeVehicleCompleteModal(); return; }
         const label = VEH_FIELD_LABELS[field] || field;
         const prevDate = v[field];
-        v[field] = shiftIsoDateYears(prevDate, 1);
+        v[field] = (window._vehRenewMonths === 6) ? shiftIsoDateMonths(prevDate, 6) : shiftIsoDateYears(prevDate, 1);
+        if (field === 'oilDate') {
+          if (Number(v.currentKm) > 0) v.nextOilKm = Number(v.currentKm) + 10000;
+          v.alarmEnabled = true;
+        }
         if (city) v.lastCity = city;
         if (!Array.isArray(v.history)) v.history = [];
         v.history.unshift({
@@ -485,6 +528,7 @@
           done: true
         });
         saveVehicles(list);
+        if (typeof window.otTrackEvent === 'function') window.otTrackEvent('vehicle_service_logged', { item_type: String(field || 'service') });
         closeVehicleCompleteModal();
         if (typeof window.scheduleAutoNativeAlarmsRefresh === 'function') window.scheduleAutoNativeAlarmsRefresh();
         renderVehiclesView();
@@ -556,10 +600,10 @@
         ].filter(Boolean).join('');
 
         if (undoBtn) {
-          undoBtn.onclick = () => {
+          window.otSetClick(undoBtn, () => {
             closeVehicleHistoryDetailModal();
             revertAndDeleteVehicleHistory(vehId, histId);
-          };
+          });
         }
 
         modal.classList.remove('hidden');
@@ -687,7 +731,7 @@
             desc: 'Controla Revisión Técnica, Permiso de Circulación, SOAP, Cambio de Aceite y estadísticas.',
             btnText: '+ Crear perfil de Vehículo',
             btnClass: 'bg-sky-600 hover:bg-sky-500',
-            onclick: 'openVehOwnerProfileModal(false)'
+            onclick: 'openMasterProfileModal(false)'
           });
           if (vehOwners.length === 0 && list.length === 0) return;
         }
@@ -695,7 +739,7 @@
 
         if (vehOwners.length > 0 && list.length === 0) {
           const actOwn = getActiveVehOwner();
-          const noCarHtml = `<div class="bg-[#1e2733] p-5 rounded-2xl border border-slate-700/70 text-center space-y-2.5"><div class="text-3xl">🚗</div><h4 class="text-sm font-black text-white">${actOwn ? escapeHtml(actOwn.name) : 'Tus vehículos'}</h4><p class="text-xs text-slate-300">Agrega tu auto, SUV o moto para controlar Revisión Técnica, SOAP y aceite.</p><button type="button" onclick="openVehicleModal()" class="px-4 py-2 rounded-xl ot-subtab-cyan text-white text-xs font-black shadow">+ Agregar vehículo</button></div>`;
+          const noCarHtml = `<div class="bg-[#1e2733] p-5 rounded-2xl border border-slate-700/70 text-center space-y-2.5"><div class="text-3xl">🚗</div><h4 class="text-sm font-black text-white">${actOwn ? escapeHtml(actOwn.name) : 'Tus vehículos'}</h4><p class="text-xs text-slate-300">Agrega tu auto, SUV o moto para controlar Revisión Técnica, SOAP y aceite.</p><button type="button" data-action="openVehicleModal" class="px-4 py-2 rounded-xl ot-subtab-cyan text-white text-xs font-black shadow">+ Agregar vehículo</button></div>`;
           if (upcomingContainer) upcomingContainer.innerHTML = noCarHtml;
           if (listContainer) listContainer.innerHTML = noCarHtml;
           if (statsContainer) statsContainer.innerHTML = noCarHtml;
@@ -707,7 +751,7 @@
               <div class="text-3xl leading-none">🚗</div>
               <p class="font-bold text-slate-100 text-sm">No hay vehículos registrados</p>
               <p class="text-[11px] text-slate-400">Controla Revisión Técnica, Permiso de Circulación, SOAP y Cambio de Aceite con alertas automáticas.</p>
-              <button type="button" onclick="openVehicleModal()" class="mt-1 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold shadow active:scale-95 transition-all">
+              <button type="button" data-action="openVehicleModal" class="mt-1 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-bold shadow active:scale-95 transition-all">
                 + Agregar mi primer vehículo
               </button>
             </div>
@@ -749,6 +793,12 @@
 
         // 1. TAB PRÓXIMOS: Top 3 más próximos vencimientos con check de Realizado
         if (upcomingContainer) {
+          const urgentDoc = allDocs.find(d => d.days <= 30);
+          const alertBannerHtml = urgentDoc ? `
+            <div class="p-2.5 rounded-xl border ${urgentDoc.days <= 0 ? 'bg-rose-950/60 border-rose-500/50 text-rose-200' : 'bg-amber-950/50 border-amber-500/40 text-amber-200'} text-[11px] font-bold flex items-center justify-between gap-2 shadow-sm">
+              <span class="truncate">${urgentDoc.days <= 0 ? '🚨' : '⚠️'} ${escapeHtml(urgentDoc.vehicleTitle)}: ${escapeHtml(urgentDoc.label)}</span>
+              <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-black ${urgentDoc.days <= 0 ? 'bg-rose-500 text-white' : 'bg-amber-500 text-slate-950'}">${urgentDoc.days < 0 ? 'Vencido' : (urgentDoc.days === 0 ? 'Hoy' : `En ${urgentDoc.days}d`)}</span>
+            </div>` : '';
           const top3 = allDocs.slice(0, 3);
           const top3Html = top3.map(doc => {
             const b = badgeForDays(doc.days);
@@ -757,30 +807,34 @@
                 <span class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-lg shrink-0">${escapeHtml(doc.vIcon)}</span>
                 <div class="min-w-0">
                   <span class="block text-xs font-extrabold text-slate-100 truncate">${escapeHtml(doc.label)}</span>
-                  <span class="block text-[10px] text-slate-300 truncate">${escapeHtml(doc.vehicleTitle)}${doc.plate ? ` · ${escapeHtml(doc.plate)}` : ''}</span>
+                  <span class="block text-[11px] text-slate-300 truncate">${escapeHtml(doc.vehicleTitle)}${doc.plate ? ` · ${escapeHtml(doc.plate)}` : ''}</span>
                   <div class="flex items-center gap-1.5 flex-wrap mt-1">
-                    <span class="text-[10px] text-slate-400 font-mono">${escapeHtml(doc.date)}</span>
-                    <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${b.cls}">${escapeHtml(b.text)}</span>
+                    <span class="text-[11px] text-slate-400 font-mono">${escapeHtml(doc.date)}</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[11px] font-bold border ${b.cls}">${escapeHtml(b.text)}</span>
                   </div>
                 </div>
               </div>
-              <button type="button" onclick="renewVehicleItemOneYear(${jsArg(doc.vehicleId)},'${doc.field}')" title="Marcar como realizado y renovar +1 año" class="shrink-0 px-2.5 py-2 bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-500/40 rounded-xl text-[10px] font-bold flex items-center gap-1 active:scale-95 transition-all">
-                <span>☑</span><span>Realizado</span>
-              </button>
+              <div class="flex items-center gap-1 shrink-0">
+                ${doc.field === 'oilDate' ? `<button type="button" data-action="renewVehicleItemOneYear" data-args="${escapeHtml(JSON.stringify([doc.vehicleId, doc.field, 6]))}" title="Renovar +6 meses" class="px-2 py-2 bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-300 border border-cyan-500/40 rounded-xl text-[11px] font-bold active:scale-95">+6m</button>` : ''}
+                <button type="button" data-action="renewVehicleItemOneYear" data-args="${escapeHtml(JSON.stringify([doc.vehicleId, doc.field, 12]))}" title="Marcar como realizado y renovar +1 año" class="px-2.5 py-2 bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-500/40 rounded-xl text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all">
+                  <span>☑</span><span>${doc.field === 'oilDate' ? '+1a' : 'Realizado'}</span>
+                </button>
+              </div>
             </div>`;
           }).join('');
 
           upcomingContainer.innerHTML = `
+            ${alertBannerHtml}
             <div class="flex items-center justify-between px-1">
               <span class="text-[11px] font-black uppercase tracking-wider text-sky-300">⏰ 3 Próximos Vencimientos</span>
-              <span class="text-[10px] font-bold text-slate-400">${allDocs.length} en total</span>
+              <span class="text-[11px] font-bold text-slate-400">${allDocs.length} en total</span>
             </div>
             <div class="space-y-2.5">${top3Html}</div>
           `;
         }
 
         // 2. TAB MIS VEHÍCULOS: Tarjetas compactas desplegables (acordeón)
-        const listHdr = `<div class="flex items-center justify-between gap-2 pb-1"><span class="text-xs font-extrabold text-slate-200">🚗 Mis Vehículos</span><button type="button" onclick="openVehicleModal()" class="px-3 py-1.5 rounded-xl ot-subtab-cyan text-white text-xs font-black shadow active:scale-95">+ Vehículo</button></div>`;
+        const listHdr = `<div class="flex items-center justify-between gap-2 pb-1"><span class="text-xs font-extrabold text-slate-200">🚗 Mis Vehículos</span><button type="button" data-action="openVehicleModal" class="px-3 py-1.5 rounded-xl ot-subtab-cyan text-white text-xs font-black shadow active:scale-95">+ Vehículo</button></div>`;
         listContainer.innerHTML = listHdr + list.map(v => {
           const title = getVehicleDisplayTitle(v);
           const vIcon = v.vehicleType || '🚗';
@@ -797,10 +851,24 @@
           }, Infinity);
           const summaryBadge = Number.isFinite(minDays) ? badgeForDays(minDays) : null;
 
+          const kmLeft = (v.currentKm > 0 && v.nextOilKm > 0) ? (Number(v.nextOilKm) - Number(v.currentKm)) : null;
+          const kmAlertBadge = kmLeft === null ? '' : (
+            kmLeft <= 0
+              ? `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">⚠️ Pasado ${Math.abs(kmLeft).toLocaleString('es-CL')} km</span>`
+              : (kmLeft <= 1000
+                  ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">⚠️ Faltan ${kmLeft.toLocaleString('es-CL')} km</span>`
+                  : `<span class="px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-500/30">Faltan ${kmLeft.toLocaleString('es-CL')} km</span>`)
+          );
           const kmRowHtml = (v.currentKm || v.nextOilKm)
-            ? `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-sky-950/40 border border-sky-500/30 text-[10px] font-bold text-sky-200">
-                <span>🛣️ ${v.currentKm ? Number(v.currentKm).toLocaleString('es-CL') + ' km' : 'Kilometraje'}</span>
-                ${v.nextOilKm ? `<span class="text-amber-300">🛢️ Próx. aceite: ${Number(v.nextOilKm).toLocaleString('es-CL')} km</span>` : ''}
+            ? `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-sky-950/40 border border-sky-500/30 text-[11px] font-bold text-sky-200 flex-wrap">
+                <div class="flex items-center gap-1.5">
+                  <span>🛣️ ${v.currentKm ? Number(v.currentKm).toLocaleString('es-CL') + ' km' : 'Kilometraje'}</span>
+                  <button type="button" data-action="updateVehicleKmQuick" data-arg="${escapeHtml(v.id)}" class="px-1.5 py-0.5 rounded bg-sky-600/30 hover:bg-sky-600/50 text-sky-200 border border-sky-500/40 active:scale-95" title="Actualizar kilometraje actual">✏️ km</button>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  ${v.nextOilKm ? `<span class="text-amber-300">🛢️ Próx. aceite: ${Number(v.nextOilKm).toLocaleString('es-CL')} km</span>` : ''}
+                  ${kmAlertBadge}
+                </div>
               </div>`
             : '';
           const rows = docItems.map(r => {
@@ -808,35 +876,35 @@
             return `<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-900/80 border border-slate-800">
               <div class="min-w-0">
                 <span class="block text-[11px] font-bold text-slate-200">${escapeHtml(r.label)}</span>
-                <span class="block text-[10px] text-slate-400 font-mono">${escapeHtml(r.date)}</span>
+                <span class="block text-[11px] text-slate-400 font-mono">${escapeHtml(r.date)}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${b.cls}">${escapeHtml(b.text)}</span>
-                <button type="button" onclick="event.stopPropagation(); renewVehicleItemOneYear(${jsArg(v.id)},'${r.field}')" title="Marcar realizado y avanzar +1 año" class="px-2 py-1 bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-500/40 rounded-lg text-[10px] font-bold">☑ Realizado</button>
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${b.cls}">${escapeHtml(b.text)}</span>
+                <button type="button" data-stop-prop="1" data-action="renewVehicleItemOneYear" data-args="${escapeHtml(JSON.stringify([v.id, r.field]))}" title="Marcar realizado y avanzar +1 año" class="px-2 py-1 bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-500/40 rounded-lg text-[11px] font-bold">☑ Realizado</button>
               </div>
             </div>`;
           }).join('');
 
           return `<div class="bg-[#1e2733] rounded-2xl border border-slate-700/70 shadow-lg overflow-hidden">
-            <div onclick="toggleVehicleCardExpand(${jsArg(v.id)})" role="button" tabindex="0" aria-expanded="${isOpen ? 'true' : 'false'}" class="p-3 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-800/40 transition-colors select-none">
+            <div data-action="toggleVehicleCardExpand" data-arg="${escapeHtml(v.id)}" role="button" tabindex="0" aria-expanded="${isOpen ? 'true' : 'false'}" class="p-3 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-800/40 transition-colors select-none">
               <div class="flex items-center gap-2.5 min-w-0">
-                <span onclick="event.stopPropagation(); openVehicleModal(${jsArg(v.id)})" title="Cambiar avatar o editar vehículo" class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-xl shrink-0 overflow-hidden cursor-pointer active:scale-95 transition-transform">${(v.avatarId && v.avatarId !== 'emoji' && window.getOmniTaskHeroAvatarHtml) ? (window.getOmniTaskHeroAvatarHtml(v.avatarId, vIcon) || escapeHtml(vIcon)) : escapeHtml(vIcon)}</span>
+                <span data-stop-prop="1" data-action="openVehicleModal" data-arg="${escapeHtml(v.id)}" title="Cambiar avatar o editar vehículo" class="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-xl shrink-0 overflow-hidden cursor-pointer active:scale-95 transition-transform">${(v.avatarId && v.avatarId !== 'emoji' && window.getOmniTaskHeroAvatarHtml) ? (window.getOmniTaskHeroAvatarHtml(v.avatarId, vIcon) || escapeHtml(vIcon)) : escapeHtml(vIcon)}</span>
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     <h4 class="font-extrabold text-sm text-slate-100 truncate">${escapeHtml(title)}</h4>
-                    ${v.alarmEnabled ? `<span class="text-[9px] font-bold text-amber-300 bg-amber-950/70 border border-amber-500/40 px-1.5 py-0.5 rounded-full">🔔 ${escapeHtml(v.alarmTime || '09:00')}</span>` : ''}
+                    ${v.alarmEnabled ? `<span class="text-[11px] font-bold text-amber-300 bg-amber-950/70 border border-amber-500/40 px-1.5 py-0.5 rounded-full">🔔 ${escapeHtml(v.alarmTime || '09:00')}</span>` : ''}
                   </div>
                   <div class="flex items-center gap-1.5 flex-wrap mt-0.5">
-                    ${v.year ? `<span class="text-[10px] font-semibold text-slate-300">${escapeHtml(v.year)}</span>` : ''}
-                    ${v.plate ? `<span class="text-[10px] font-mono font-bold text-sky-300 bg-sky-950/60 px-1.5 py-0.5 rounded">${escapeHtml(v.plate)}</span>` : ''}
-                    ${v.ownerName ? `<span class="text-[10px] font-semibold text-emerald-300 bg-emerald-950/60 px-1.5 py-0.5 rounded">👤 ${escapeHtml(v.ownerName)}</span>` : ''}
-                    ${(!isOpen && summaryBadge) ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold border ${summaryBadge.cls}">${escapeHtml(summaryBadge.text)}</span>` : ''}
+                    ${v.year ? `<span class="text-[11px] font-semibold text-slate-300">${escapeHtml(v.year)}</span>` : ''}
+                    ${v.plate ? `<span class="text-[11px] font-mono font-bold text-sky-300 bg-sky-950/60 px-1.5 py-0.5 rounded">${escapeHtml(v.plate)}</span>` : ''}
+                    ${v.ownerName ? `<span class="text-[11px] font-semibold text-emerald-300 bg-emerald-950/60 px-1.5 py-0.5 rounded">👤 ${escapeHtml(v.ownerName)}</span>` : ''}
+                    ${(!isOpen && summaryBadge) ? `<span class="px-1.5 py-0.5 rounded-full text-[11px] font-bold border ${summaryBadge.cls}">${escapeHtml(summaryBadge.text)}</span>` : ''}
                   </div>
                 </div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
-                <button type="button" onclick="event.stopPropagation(); openVehicleModal(${jsArg(v.id)})" aria-label="Editar" class="p-1.5 text-slate-300 hover:text-sky-300 rounded-lg text-xs">✏️</button>
-                <button type="button" onclick="event.stopPropagation(); deleteVehicleItem(${jsArg(v.id)})" aria-label="Eliminar" class="p-1.5 text-slate-300 hover:text-rose-400 rounded-lg text-xs">🗑️</button>
+                <button type="button" data-stop-prop="1" data-action="openVehicleModal" data-arg="${escapeHtml(v.id)}" aria-label="Editar" class="p-1.5 text-slate-300 hover:text-sky-300 rounded-lg text-xs">✏️</button>
+                <button type="button" data-stop-prop="1" data-action="deleteVehicleItem" data-arg="${escapeHtml(v.id)}" aria-label="Eliminar" class="p-1.5 text-slate-300 hover:text-rose-400 rounded-lg text-xs">🗑️</button>
                 <span class="p-1 text-slate-400 text-xs transition-transform ${isOpen ? 'rotate-180' : ''}">▾</span>
               </div>
             </div>
@@ -896,21 +964,21 @@
             const totalBrand = b.entries.length;
             const doneBrand = b.entries.filter(e => e.done).length;
             const typePills = Object.entries(b.byType).map(([lbl, cnt]) =>
-              `<span class="px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-[10px] font-bold text-slate-200">${escapeHtml(lbl)}: <span class="text-sky-300">${cnt}</span></span>`
+              `<span class="px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-200">${escapeHtml(lbl)}: <span class="text-sky-300">${cnt}</span></span>`
             ).join('');
 
             const entriesHtml = b.entries.length > 0
               ? b.entries.map(e => `
-                  <div onclick="openVehicleHistoryDetailModal(${jsArg(e.vehId)},${jsArg(e.histId)})" role="button" tabindex="0" class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800/80 border border-slate-800 hover:border-sky-500/40 cursor-pointer transition-all">
+                  <div data-action="openVehicleHistoryDetailModal" data-args="${escapeHtml(JSON.stringify([e.vehId, e.histId]))}" role="button" tabindex="0" class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800/80 border border-slate-800 hover:border-sky-500/40 cursor-pointer transition-all">
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-1.5">
                         <span class="text-[11px] font-bold text-slate-100 truncate">${escapeHtml(e.label)}</span>
-                        <span class="text-[9px] font-bold text-emerald-300">✅</span>
+                        <span class="text-[11px] font-bold text-emerald-300">✅</span>
                       </div>
-                      <span class="block text-[10px] text-slate-400 truncate">${escapeHtml(e.vehTitle)} · <span class="font-mono">${escapeHtml(e.completedDate || e.dueDate)}</span>${e.city ? ` · 📍 ${escapeHtml(e.city)}` : ''}${e.cost ? ` · 💵 $${Number(e.cost).toLocaleString('es-CL')}` : ''}</span>
+                      <span class="block text-[11px] text-slate-400 truncate">${escapeHtml(e.vehTitle)} · <span class="font-mono">${escapeHtml(e.completedDate || e.dueDate)}</span>${e.city ? ` · 📍 ${escapeHtml(e.city)}` : ''}${e.cost ? ` · 💵 $${Number(e.cost).toLocaleString('es-CL')}` : ''}</span>
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
-                      <button type="button" onclick="event.stopPropagation(); revertAndDeleteVehicleHistory(${jsArg(e.vehId)},${jsArg(e.histId)})" title="Deshacer, eliminar registro y volver fecha -1 año" class="px-2 py-1 rounded-lg border border-rose-500/40 bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 text-[10px] font-bold active:scale-95 transition-all">↩</button>
+                      <button type="button" data-stop-prop="1" data-action="revertAndDeleteVehicleHistory" data-args="${escapeHtml(JSON.stringify([e.vehId, e.histId]))}" title="Deshacer, eliminar registro y volver fecha -1 año" class="px-2 py-1 rounded-lg border border-rose-500/40 bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 text-[11px] font-bold active:scale-95 transition-all">↩</button>
                       <span class="text-slate-400 text-xs font-bold px-0.5">›</span>
                     </div>
                   </div>
@@ -918,16 +986,16 @@
               : `<p class="text-[11px] text-slate-400 italic py-2 text-center">Aún no hay revisiones marcadas para esta marca. Toca <strong>☑ Realizado</strong> en Próximos o Mis Vehículos para registrarlas.</p>`;
 
             return `<div class="bg-[#1e2733] rounded-2xl border border-slate-700/70 shadow-lg overflow-hidden">
-              <div onclick="toggleBrandStatsExpand(${jsArg(b.key)})" role="button" tabindex="0" aria-expanded="${isOpen ? 'true' : 'false'}" class="p-3 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-800/40 transition-colors select-none">
+              <div data-action="toggleBrandStatsExpand" data-arg="${escapeHtml(b.key)}" role="button" tabindex="0" aria-expanded="${isOpen ? 'true' : 'false'}" class="p-3 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-800/40 transition-colors select-none">
                 <div class="flex items-center gap-2.5 min-w-0">
                   <span class="w-9 h-9 rounded-xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-lg shrink-0">${escapeHtml(b.icon)}</span>
                   <div class="min-w-0">
                     <h4 class="font-extrabold text-sm text-slate-100 truncate">${escapeHtml(b.brand)}</h4>
-                    <span class="text-[10px] text-slate-400">${b.vehiclesCount} ${b.vehiclesCount === 1 ? 'vehículo' : 'vehículos'} · ${doneBrand}/${totalBrand} realizadas${b.totalCost ? ` · 💵 $${Number(b.totalCost).toLocaleString('es-CL')}` : ''}</span>
+                    <span class="text-[11px] text-slate-400">${b.vehiclesCount} ${b.vehiclesCount === 1 ? 'vehículo' : 'vehículos'} · ${doneBrand}/${totalBrand} realizadas${b.totalCost ? ` · 💵 $${Number(b.totalCost).toLocaleString('es-CL')}` : ''}</span>
                   </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-950/80 text-sky-300 border border-sky-500/40">${totalBrand} reg.</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-950/80 text-sky-300 border border-sky-500/40">${totalBrand} reg.</span>
                   <span class="text-slate-400 text-xs transition-transform ${isOpen ? 'rotate-180' : ''}">▾</span>
                 </div>
               </div>
@@ -942,11 +1010,11 @@
             <div class="bg-gradient-to-br from-[#1e2733] to-[#17202c] p-3 rounded-2xl border border-slate-700/70 shadow-lg flex items-center justify-between gap-2">
               <div>
                 <span class="block text-xs font-black uppercase tracking-wider text-slate-200">📊 Histórico por Marca</span>
-                <span class="block text-[10px] text-slate-400">Toca cada marca para ver el desglose y estado</span>
+                <span class="block text-[11px] text-slate-400">Toca cada marca para ver el desglose y estado</span>
               </div>
               <div class="text-right shrink-0">
                 <span class="block text-sm font-black text-emerald-400">${grandTotalDone}/${grandTotalRegistered}</span>
-                <span class="block text-[9px] font-bold text-slate-400 uppercase">Realizadas${grandTotalCost ? ` · $${Number(grandTotalCost).toLocaleString('es-CL')}` : ''}</span>
+                <span class="block text-[11px] font-bold text-slate-400 uppercase">Realizadas${grandTotalCost ? ` · $${Number(grandTotalCost).toLocaleString('es-CL')}` : ''}</span>
               </div>
             </div>
             <div class="space-y-2.5">${brandCards}</div>

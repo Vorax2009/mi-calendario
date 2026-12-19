@@ -25,12 +25,12 @@
 
       function getDeviceId() {
         try {
-          let id = localStorage.getItem(DEV_ID_KEY);
+          let id = window.OmniStore.get(DEV_ID_KEY);
           if (id) return id;
           const arr = new Uint8Array(6);
           window.crypto.getRandomValues(arr);
           id = 'dev_' + Array.from(arr, b => b.toString(16).padStart(2, '0')).join('');
-          localStorage.setItem(DEV_ID_KEY, id);
+          window.OmniStore.set(DEV_ID_KEY, id);
           return id;
         } catch (_) {
           return 'dev_' + Date.now();
@@ -39,16 +39,16 @@
 
       function getSavedAlias() {
         try {
-          const a = localStorage.getItem(ALIAS_KEY);
+          const a = window.OmniStore.get(ALIAS_KEY);
           if (a) return a;
-          const legacy = JSON.parse(localStorage.getItem('cal_baby_cloud_sync_v1') || '{}');
+          const legacy = JSON.parse(window.OmniStore.get('cal_baby_cloud_sync_v1') || '{}');
           if (legacy && legacy.deviceName) return legacy.deviceName;
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         return '';
       }
 
       function saveAlias(name) {
-        try { if (name) localStorage.setItem(ALIAS_KEY, name); } catch (_) {}
+        try { if (name) window.OmniStore.set(ALIAS_KEY, name); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
       }
 
       function pruneTombstoneMap(map, now) {
@@ -63,7 +63,7 @@
 
       function loadHubDeleted() {
         try {
-          const d = JSON.parse(localStorage.getItem(HUB_DEL_KEY) || '{}');
+          const d = JSON.parse(window.OmniStore.get(HUB_DEL_KEY) || '{}');
           if (d && typeof d === 'object') {
             const now = Date.now();
             const clean = {};
@@ -72,7 +72,7 @@
             });
             return clean;
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         return { bills: {}, vehicles: {}, medications: {}, healthControls: {} };
       }
 
@@ -82,8 +82,8 @@
           const all = loadHubDeleted();
           if (!all[bucket] || typeof all[bucket] !== 'object') all[bucket] = {};
           all[bucket][id] = Date.now();
-          localStorage.setItem(HUB_DEL_KEY, JSON.stringify(all));
-        } catch (_) {}
+          window.OmniStore.set(HUB_DEL_KEY, JSON.stringify(all));
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
       };
 
       function genCode() {
@@ -105,14 +105,14 @@
       function loadRooms() {
         let list = [];
         try {
-          const raw = localStorage.getItem(ROOMS_KEY);
+          const raw = window.OmniStore.get(ROOMS_KEY);
           if (raw) {
             const p = JSON.parse(raw);
             if (Array.isArray(p)) list = p.filter(r => r && r.roomCode);
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         try {
-          const leg = JSON.parse(localStorage.getItem('cal_baby_cloud_sync_v1') || '{}');
+          const leg = JSON.parse(window.OmniStore.get('cal_baby_cloud_sync_v1') || '{}');
           if (leg && leg.roomCode) {
             const c = String(leg.roomCode).trim().toUpperCase();
             if (!list.some(r => r.roomCode === c)) {
@@ -122,16 +122,17 @@
                 roomCode: c,
                 dbUrl: DEFAULT_FB_URL,
                 role: 'creator',
+          creatorUid: (typeof window.otGetFirebaseAuthUid === 'function' ? window.otGetFirebaseAuthUid() : ''),
                 userName: leg.deviceName || getSavedAlias() || 'Yo',
                 members: {},
                 kickedMembers: {},
                 manifestTimestamps: {},
                 sharedModules: { bdays: false, notes: false, turns: false, bills: false, vehicles: {}, babies: {}, pets: {}, patients: {}, shiftProfiles: {}, billProfiles: {} }
               });
-              localStorage.setItem(ROOMS_KEY, JSON.stringify(list));
+              window.OmniStore.set(ROOMS_KEY, JSON.stringify(list));
             }
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         const devId = getDeviceId();
         list.forEach(r => {
           r.dbUrl = DEFAULT_FB_URL;
@@ -151,13 +152,13 @@
       }
 
       function saveRooms(list, silentUI) {
-        try { localStorage.setItem(ROOMS_KEY, JSON.stringify(list)); } catch (_) {}
+        try { window.OmniStore.set(ROOMS_KEY, JSON.stringify(list)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         refreshAllLivePillsUI(!!silentUI);
       }
 
       window.getRoomsForSyncItem = function (type, key) {
         const rooms = loadRooms();
-        const leg = (() => { try { return JSON.parse(localStorage.getItem('cal_baby_cloud_sync_v1') || '{}'); } catch (_) { return {}; } })();
+        const leg = (() => { try { return JSON.parse(window.OmniStore.get('cal_baby_cloud_sync_v1') || '{}'); } catch (_) { return {}; } })();
         const legCode = leg && leg.roomCode ? String(leg.roomCode).trim().toUpperCase() : '';
         return rooms.filter(r => {
           const sm = r.sharedModules || {};
@@ -198,9 +199,9 @@
           setT('turns-hero-month', String(mo));
           setT('turns-hero-today', todayLbl);
           setT('turns-hero-total', String(tot));
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         try {
-          const vList = JSON.parse(localStorage.getItem(VEHICLES_KEY) || '[]');
+          const vList = JSON.parse(window.OmniStore.get(VEHICLES_KEY) || '[]');
           const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
           let soon = 0, ok = 0, hist = 0;
           vList.forEach(v => {
@@ -218,7 +219,7 @@
           setT('veh-hero-soon', String(soon));
           setT('veh-hero-ok', String(ok));
           setT('veh-hero-hist', String(hist));
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
       };
 
       function refreshAllLivePillsUI(onlyBadges) {
@@ -239,10 +240,10 @@
             ? `☁️ ${liveList.map(r => r.roomName || r.name).join(' · ')}`
             : (pending ? `⏳ ${rList.map(r => r.roomName || r.name).join(' · ')} (sin sincronizar)` : '📱 Solo en este celular');
           el.className = on
-            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold px-2 py-0.5 rounded text-[10px]'
+            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold px-2 py-0.5 rounded text-[11px]'
             : (pending
-              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold px-2 py-0.5 rounded text-[10px]'
-              : 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold px-2 py-0.5 rounded text-[10px]');
+              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold px-2 py-0.5 rounded text-[11px]'
+              : 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold px-2 py-0.5 rounded text-[11px]');
         };
         try {
           const actSp = typeof window.getActiveShiftProfileId === 'function' ? window.getActiveShiftProfileId() : 'sp_1';
@@ -250,16 +251,16 @@
           const tBtn = document.getElementById('turns-live-sync-btn');
           if (tBtn) tBtn.classList.toggle('hidden', !tRooms.some(r => r && r.lastSyncOk === true));
           setSyncBadge('turns-hero-sync-badge', tRooms);
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         try {
           const actBp = typeof window.getActiveBillProfileId === 'function' ? window.getActiveBillProfileId() : 'fin_1';
           const bRooms = window.getRoomsForSyncItem('bp', actBp);
           const blBtn = document.getElementById('bills-live-sync-btn');
           if (blBtn) blBtn.classList.toggle('hidden', !bRooms.some(r => r && r.lastSyncOk === true));
           setSyncBadge('bills-hero-sync-badge', bRooms);
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         try {
-          const vehs = JSON.parse(localStorage.getItem(VEHICLES_KEY) || '[]');
+          const vehs = JSON.parse(window.OmniStore.get(VEHICLES_KEY) || '[]');
           const vRoomMap = new Map();
           vehs.forEach(v => {
             if (!v || !v.id) return;
@@ -269,10 +270,10 @@
           const vBtn = document.getElementById('vehicles-live-sync-btn');
           if (vBtn) vBtn.classList.toggle('hidden', !vRooms.some(r => r && r.lastSyncOk === true));
           setSyncBadge('veh-hero-sync-badge', vRooms);
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         window.updateMaintFinanceHeroStats();
         try {
-          const bt = JSON.parse(localStorage.getItem('baby_tracker_multi_v1') || '{}');
+          const bt = JSON.parse(window.OmniStore.get('baby_tracker_multi_v1') || '{}');
           const activeBId = (bt && bt.activeBabyId) || 'baby_1';
           const bRooms = window.getRoomsForSyncItem('baby', activeBId);
           const babyLive = bRooms.some(r => r && r.lastSyncOk === true);
@@ -283,7 +284,7 @@
             if (lbl) lbl.textContent = 'En vivo';
           }
           setSyncBadge('btLocalOnlyBadge', bRooms);
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         if (!onlyBadges) {
           if (typeof window.renderHealthPatientsBar === 'function') window.renderHealthPatientsBar();
           if (typeof window.renderPetsView === 'function') window.renderPetsView();
@@ -317,12 +318,12 @@
         if (type === 'sp' && key === 'sp_1') {
           const newId = 'sp_' + shortDev;
           try {
-            const raw = localStorage.getItem('cal_shift_profiles_v1');
+            const raw = window.OmniStore.get('cal_shift_profiles_v1');
             const s = raw ? JSON.parse(raw) : { activeProfileId: 'sp_1', profiles: [{ id: 'sp_1', name: 'Mis Turnos', emoji: '🕒', updatedAt: Date.now() }], deletedIds: {} };
             const p = (s.profiles || []).find(x => x.id === 'sp_1');
             if (p) { p.id = newId; p.updatedAt = Date.now(); }
             if (s.activeProfileId === 'sp_1') s.activeProfileId = newId;
-            localStorage.setItem('cal_shift_profiles_v1', JSON.stringify(s));
+            window.OmniStore.set('cal_shift_profiles_v1', JSON.stringify(s));
             if (typeof dayDataMap === 'object' && dayDataMap) {
               Object.keys(dayDataMap).forEach(dk => {
                 (dayDataMap[dk] || []).forEach(n => {
@@ -332,48 +333,48 @@
               if (typeof saveToLocalStorage === 'function') saveToLocalStorage();
             }
             return newId;
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         }
         if (type === 'pat' && key === 'pat_1') {
           const newId = 'pat_' + shortDev;
           try {
-            const raw = localStorage.getItem(PATIENTS_KEY);
+            const raw = window.OmniStore.get(PATIENTS_KEY);
             const s = raw ? JSON.parse(raw) : { activePatientId: 'pat_1', patients: [{ id: 'pat_1', name: 'Paciente 1', emoji: '🧑', updatedAt: Date.now() }], deletedIds: {} };
             const p = (s.patients || []).find(x => x.id === 'pat_1');
             if (p) { p.id = newId; p.updatedAt = Date.now(); }
             if (s.activePatientId === 'pat_1') s.activePatientId = newId;
-            localStorage.setItem(PATIENTS_KEY, JSON.stringify(s));
+            window.OmniStore.set(PATIENTS_KEY, JSON.stringify(s));
             if (Array.isArray(medications)) {
               medications.forEach(m => { if (m && (!m.patientId || m.patientId === 'pat_1')) m.patientId = newId; });
-              try { localStorage.setItem('mimedicina_meds_v2', JSON.stringify(medications)); } catch (_) {}
+              try { window.OmniStore.set('mimedicina_meds_v2', JSON.stringify(medications)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
             }
             if (Array.isArray(healthControls)) {
               healthControls.forEach(c => { if (c && (!c.patientId || c.patientId === 'pat_1')) c.patientId = newId; });
-              try { localStorage.setItem('mimedicina_controls_v1', JSON.stringify(healthControls)); } catch (_) {}
+              try { window.OmniStore.set('mimedicina_controls_v1', JSON.stringify(healthControls)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
             }
             return newId;
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         }
         if (type === 'bp' && key === 'fin_1') {
           const newId = 'fin_' + shortDev;
           try {
-            const raw = localStorage.getItem('cal_bill_profiles_v1');
+            const raw = window.OmniStore.get('cal_bill_profiles_v1');
             const s = raw ? JSON.parse(raw) : { activeProfileId: 'fin_1', profiles: [{ id: 'fin_1', name: 'Mis Finanzas', emoji: '💸', updatedAt: Date.now() }], deletedIds: {} };
             const p = (s.profiles || []).find(x => x.id === 'fin_1');
             if (p) { p.id = newId; p.updatedAt = Date.now(); }
             if (s.activeProfileId === 'fin_1') s.activeProfileId = newId;
-            localStorage.setItem('cal_bill_profiles_v1', JSON.stringify(s));
-            const bills = JSON.parse(localStorage.getItem(BILLS_KEY) || '[]');
+            window.OmniStore.set('cal_bill_profiles_v1', JSON.stringify(s));
+            const bills = JSON.parse(window.OmniStore.get(BILLS_KEY) || '[]');
             let changed = false;
             bills.forEach(b => { if (b && (!b.profileId || b.profileId === 'fin_1')) { b.profileId = newId; changed = true; } });
-            if (changed) localStorage.setItem(BILLS_KEY, JSON.stringify(bills));
+            if (changed) window.OmniStore.set(BILLS_KEY, JSON.stringify(bills));
             return newId;
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         }
         if (type === 'baby' && key === 'baby_1') {
           const newId = 'baby_' + shortDev;
           try {
-            const raw = localStorage.getItem('baby_tracker_multi_v1');
+            const raw = window.OmniStore.get('baby_tracker_multi_v1');
             const bt = raw ? JSON.parse(raw) : null;
             if (bt && Array.isArray(bt.babies)) {
               const b = bt.babies.find(x => x && x.id === 'baby_1');
@@ -381,12 +382,12 @@
                 b.id = newId;
                 b.updatedAt = Date.now();
                 if (bt.activeBabyId === 'baby_1') bt.activeBabyId = newId;
-                localStorage.setItem('baby_tracker_multi_v1', JSON.stringify(bt));
+                window.OmniStore.set('baby_tracker_multi_v1', JSON.stringify(bt));
                 if (typeof window.setBabyTrackerState === 'function') window.setBabyTrackerState(bt);
                 return newId;
               }
             }
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         }
         return key;
       }
@@ -406,7 +407,7 @@
         };
         const eventsFin = [];
         try {
-          const bps = JSON.parse(localStorage.getItem('cal_bill_profiles_v1') || '{}');
+          const bps = JSON.parse(window.OmniStore.get('cal_bill_profiles_v1') || '{}');
           const bpList = (bps && Array.isArray(bps.profiles) && bps.profiles.length > 0)
             ? bps.profiles
             : [{ id: 'fin_1', name: 'Mis Finanzas', emoji: '💸' }];
@@ -416,27 +417,27 @@
               eventsFin.push({ type: 'bp', key: bp.id, label: `${bp.emoji || '💸'} ${bp.name || 'Finanzas'}`, on: isOn });
             }
           });
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         try {
-          const sps = JSON.parse(localStorage.getItem('cal_shift_profiles_v1') || '{}');
+          const sps = JSON.parse(window.OmniStore.get('cal_shift_profiles_v1') || '{}');
           const spList = (sps && Array.isArray(sps.profiles) && sps.profiles.length > 0)
             ? sps.profiles
             : [{ id: 'sp_1', name: 'Mis Turnos', emoji: '🕒' }];
           spList.forEach(sp => {
             if (sp && sp.id) eventsFin.unshift({ type: 'sp', key: sp.id, label: `${sp.emoji || '🕒'} ${sp.name || 'Turnos'}`, on: !!(sm.shiftProfiles && sm.shiftProfiles[sp.id]) });
           });
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         try {
-          const vehs = JSON.parse(localStorage.getItem(VEHICLES_KEY) || '[]');
+          const vehs = JSON.parse(window.OmniStore.get(VEHICLES_KEY) || '[]');
           vehs.forEach(v => {
             if (v && v.id) eventsFin.push({ type: 'veh', key: v.id, label: `${v.vehicleType || '🚗'} ${v.name || v.plate || 'Vehículo'}`, on: !!(sm.vehicles && sm.vehicles[v.id]) });
           });
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
 
         const famHealth = [];
         try {
-          const bt = JSON.parse(localStorage.getItem('baby_tracker_multi_v1') || '{}');
-          const leg = JSON.parse(localStorage.getItem('cal_baby_cloud_sync_v1') || '{}');
+          const bt = JSON.parse(window.OmniStore.get('baby_tracker_multi_v1') || '{}');
+          const leg = JSON.parse(window.OmniStore.get('cal_baby_cloud_sync_v1') || '{}');
           const legCode = leg && leg.roomCode ? String(leg.roomCode).trim().toUpperCase() : '';
           (bt.babies || []).forEach((b, i) => {
             if (!b || !b.id) return;
@@ -445,19 +446,19 @@
             const bName = (b.profile && b.profile.name && b.profile.name.trim()) || ((b.profile && b.profile.placeholderLabel) || ('Bebé ' + (i + 1)));
             famHealth.push({ type: 'baby', key: b.id, label: `👶 ${bName}`, on: isOn });
           });
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         try {
-          const pets = JSON.parse(localStorage.getItem(PETS_KEY) || '[]');
+          const pets = JSON.parse(window.OmniStore.get(PETS_KEY) || '[]');
           pets.forEach(p => {
             if (p && p.id) famHealth.push({ type: 'pet', key: p.id, label: `${p.emoji || '🐾'} ${p.name || 'Mascota'}`, on: !!(sm.pets && sm.pets[p.id]) });
           });
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         try {
-          const ps = JSON.parse(localStorage.getItem(PATIENTS_KEY) || '{}');
+          const ps = JSON.parse(window.OmniStore.get(PATIENTS_KEY) || '{}');
           (ps.patients || []).forEach(p => {
             if (p && p.id) famHealth.push({ type: 'pat', key: p.id, label: `${p.emoji || '🧑'} ${p.name || 'Paciente'}`, on: !!(sm.patients && sm.patients[p.id]) });
           });
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
 
         return { eventsFin: eventsFin.map(annotate), famHealth: famHealth.map(annotate) };
       }
@@ -474,20 +475,62 @@
       }
 
       window.copySharedRoomCode = function (code) {
-        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code); } catch (_) {}
+        try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         if (typeof showToast === 'function') showToast('Código copiado', 'Listo para pegar y compartir por WhatsApp.', 'fa-copy', 'text-sky-400');
       };
 
+      function genOneTimeInviteCode() { return window._otSyncHubHelpers.genOneTimeInviteCode(); }
       window.shareSharedRoomInvite = async function (roomName, code) {
-        const msg = `Únete a mi sala "${roomName}" en OmniTask para sincronizar en tiempo real. Código: ${code}`;
+        const roomCode = String(code || '').trim().toUpperCase();
+        let shareCode = roomCode;
+        let isOneTime = false;
+        try {
+          const oneTime = genOneTimeInviteCode();
+          const invUrl = await window.otFirebaseAuthedUrl(`${DEFAULT_FB_URL}/omnitask_hub_invites/${encodeURIComponent(oneTime)}.json`);
+          const res = await (window.otFetchWithTimeout || fetch)(invUrl, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              roomCode,
+              roomName: String(roomName || 'Sala'),
+              createdBy: getDeviceId(),
+              creatorUid: (typeof window.otGetFirebaseAuthUid === 'function' ? window.otGetFirebaseAuthUid() : ''),
+              createdAt: Date.now(),
+              expiresAt: Date.now() + (48 * 60 * 60 * 1000),
+              used: false
+            })
+          });
+          if (res.ok) {
+            shareCode = oneTime;
+            isOneTime = true;
+            try {
+              const rList = loadRooms();
+              const targetR = rList.find(x => x && x.roomCode === roomCode);
+              if (targetR) {
+                if (!Array.isArray(targetR.sentInvites)) targetR.sentInvites = [];
+                targetR.sentInvites.push({ code: oneTime, expiresAt: Date.now() + (48 * 60 * 60 * 1000) });
+                if (targetR.sentInvites.length > 30) targetR.sentInvites = targetR.sentInvites.slice(-30);
+                saveRooms(rList);
+              }
+            } catch (_err) { if (typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
+          }
+        } catch (_err) {
+          if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err);
+        }
+        if (!isOneTime && typeof showToast === 'function') {
+          showToast('Sin conexión para código único', 'Se compartirá el código general de la sala.', 'fa-wifi', 'text-amber-400');
+        }
+        const inviteUrl = `https://vorax2009.github.io/mi-calendario/?join=${encodeURIComponent(shareCode)}`;
+        const codeLabel = isOneTime ? `Código personal (1 uso · válido 48h): ${shareCode}` : `Código: ${shareCode}`;
+        const msg = `Únete ya a mi sala "${roomName}" en OmniTask:\n${inviteUrl}\n${codeLabel}`;
         try {
           if (window.OmniTaskNative && typeof window.OmniTaskNative.shareText === 'function') {
             if (window.OmniTaskNative.shareText('Invitación OmniTask', msg)) return;
           }
-        } catch (_) {}
-        try { if (navigator.share) { await navigator.share({ title: 'Invitación OmniTask', text: msg }); return; } } catch (_) {}
-        window.copySharedRoomCode(code);
-        try { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener'); } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
+        try { if (navigator.share) { await navigator.share({ title: 'Invitación OmniTask', text: msg }); return; } } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
+        window.copySharedRoomCode(shareCode);
+        try { window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
       };
 
       const SC_ACT_LAST_SEEN_KEY = 'omnitask_sc_act_last_seen_v1';
@@ -497,33 +540,33 @@
       let scSelectedActRoom = null;
 
       function getActLastSeen() {
-        try { return Number(localStorage.getItem(SC_ACT_LAST_SEEN_KEY) || '0') || 0; } catch (_) { return 0; }
+        try { return Number(window.OmniStore.get(SC_ACT_LAST_SEEN_KEY) || '0') || 0; } catch (_) { return 0; }
       }
       function setActLastSeen(ts) {
-        try { localStorage.setItem(SC_ACT_LAST_SEEN_KEY, String(ts || Date.now())); } catch (_) {}
+        try { window.OmniStore.set(SC_ACT_LAST_SEEN_KEY, String(ts || Date.now())); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
       }
       function isActImportantOnly() {
-        try { return localStorage.getItem(SC_ACT_IMP_ONLY_KEY) !== 'false'; } catch (_) { return true; }
+        try { return window.OmniStore.get(SC_ACT_IMP_ONLY_KEY) !== 'false'; } catch (_) { return true; }
       }
 
       const USER_AVATAR_KEY = 'omnitask_user_avatar_v1';
       let scShowMyAvatarPicker = false;
       function getSavedRoomAvatarId() {
         try {
-          const v = localStorage.getItem(USER_AVATAR_KEY);
+          const v = window.OmniStore.get(USER_AVATAR_KEY);
           if (v && v !== 'emoji') return v;
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         return getActiveUserAvatarForSyncFallback();
       }
       function getActiveUserAvatarForSyncFallback() {
         try {
-          const raw = localStorage.getItem(PATIENTS_KEY);
+          const raw = window.OmniStore.get(PATIENTS_KEY);
           if (raw) {
             const p = JSON.parse(raw);
             const cur = (p && Array.isArray(p.patients)) ? (p.patients.find(x => x.id === p.activePatientId) || p.patients[0]) : null;
             if (cur && cur.avatarId && cur.avatarId !== 'emoji') return cur.avatarId;
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         return 'emoji';
       }
       function getActiveUserAvatarForSync() {
@@ -538,7 +581,7 @@
       };
       window.selectMySyncRoomAvatar = async function (aid) {
         const val = aid || 'emoji';
-        try { localStorage.setItem(USER_AVATAR_KEY, val); } catch (_) {}
+        try { window.OmniStore.set(USER_AVATAR_KEY, val); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         const myDev = getDeviceId();
         const rooms = loadRooms();
         for (const r of rooms) {
@@ -546,10 +589,10 @@
           try {
             const rawUrl = `${DEFAULT_FB_URL}/omnitask_hub/${encodeURIComponent(r.roomCode)}/members/${encodeURIComponent(myDev)}/avatarId.json`;
             const url = typeof window.otFirebaseAuthedUrl === 'function' ? await window.otFirebaseAuthedUrl(rawUrl) : rawUrl;
-            await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(val) });
-          } catch (_) {}
+            await (window.otFetchWithTimeout || fetch)(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(val) });
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         }
-        try { localStorage.setItem(ROOMS_KEY, JSON.stringify(rooms)); } catch (_) {}
+        try { window.OmniStore.set(ROOMS_KEY, JSON.stringify(rooms)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         scShowMyAvatarPicker = false;
         renderSyncCenter();
         if (typeof showToast === 'function') showToast('Avatar actualizado', 'Visible para todos en la sala.', 'fa-check', 'text-emerald-400');
@@ -559,7 +602,7 @@
         let avId = null;
         try {
           if (it.type === 'pat') {
-            const p = JSON.parse(localStorage.getItem(PATIENTS_KEY) || '{}');
+            const p = JSON.parse(window.OmniStore.get(PATIENTS_KEY) || '{}');
             const hit = (p.patients || []).find(x => x && x.id === it.key);
             if (hit) avId = hit.avatarId;
           } else if (it.type === 'baby') {
@@ -567,23 +610,23 @@
             const hit = (bt && bt.babies || []).find(x => x && x.id === it.key);
             if (hit && hit.profile) avId = hit.profile.avatarId;
           } else if (it.type === 'pet') {
-            const pets = JSON.parse(localStorage.getItem(PETS_KEY) || '[]');
+            const pets = JSON.parse(window.OmniStore.get(PETS_KEY) || '[]');
             const hit = (Array.isArray(pets) ? pets : []).find(x => x && x.id === it.key);
             if (hit) avId = hit.avatarId;
           } else if (it.type === 'sp') {
-            const sp = JSON.parse(localStorage.getItem('cal_shift_profiles_v1') || '{}');
+            const sp = JSON.parse(window.OmniStore.get('cal_shift_profiles_v1') || '{}');
             const hit = (sp.profiles || []).find(x => x && x.id === it.key);
             if (hit) avId = hit.avatarId;
           } else if (it.type === 'bp') {
-            const bp = JSON.parse(localStorage.getItem('cal_bill_profiles_v1') || '{}');
+            const bp = JSON.parse(window.OmniStore.get('cal_bill_profiles_v1') || '{}');
             const hit = (bp.profiles || []).find(x => x && x.id === it.key);
             if (hit) avId = hit.avatarId;
           } else if (it.type === 'veh') {
-            const vehs = JSON.parse(localStorage.getItem(VEHICLES_KEY) || '[]');
+            const vehs = JSON.parse(window.OmniStore.get(VEHICLES_KEY) || '[]');
             const hit = (Array.isArray(vehs) ? vehs : []).find(x => x && x.id === it.key);
             if (hit) avId = hit.avatarId;
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         if (avId && avId !== 'emoji') {
           return window.getOmniTaskAvatarHtml(avId, '', 16) + ' ';
         }
@@ -624,14 +667,14 @@
           try {
             const rawUrl = `${DEFAULT_FB_URL}/omnitask_hub/${encodeURIComponent(r.roomCode || r.code)}/activity.json`;
             const url = typeof window.otFirebaseAuthedUrl === 'function' ? await window.otFirebaseAuthedUrl(rawUrl) : rawUrl;
-            const res = await fetch(url);
+            const res = await (window.otFetchWithTimeout || fetch)(url);
             if (res.ok) {
               const data = await res.json();
               const arr = data && typeof data === 'object' ? Object.values(data).filter(Boolean) : [];
               arr.sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0));
               scActivityCache[r.roomCode || r.code] = arr.slice(0, 30);
             }
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         }
         updateActivityUnreadBadges();
         if (scActiveTab === 'activity') renderSyncActivityTab();
@@ -654,7 +697,7 @@
             if (!code) continue;
             const rawUrl = `${DEFAULT_FB_URL}/omnitask_hub/${encodeURIComponent(code)}/activity/${eid}.json`;
             const url = typeof window.otFirebaseAuthedUrl === 'function' ? await window.otFirebaseAuthedUrl(rawUrl) : rawUrl;
-            const putRes = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const putRes = await (window.otFetchWithTimeout || fetch)(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
             if (!putRes.ok) {
               lastErr = (putRes.status === 401 || putRes.status === 403) ? 'Sin permiso en la sala (HTTP ' + putRes.status + ')' : 'Error HTTP ' + putRes.status;
               continue;
@@ -695,14 +738,14 @@
         try {
           const rawUrl = `${DEFAULT_FB_URL}/omnitask_hub/${encodeURIComponent(code)}/activity.json`;
           const url = typeof window.otFirebaseAuthedUrl === 'function' ? await window.otFirebaseAuthedUrl(rawUrl) : rawUrl;
-          await fetch(url, { method: 'DELETE' });
+          await (window.otFetchWithTimeout || fetch)(url, { method: 'DELETE' });
           scActivityCache[code] = [];
           renderSyncActivityTab();
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
       };
 
       window.toggleSyncActImpOnly = function (checked) {
-        try { localStorage.setItem(SC_ACT_IMP_ONLY_KEY, checked ? 'true' : 'false'); } catch (_) {}
+        try { window.OmniStore.set(SC_ACT_IMP_ONLY_KEY, checked ? 'true' : 'false'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
         updateActivityUnreadBadges();
       };
 
@@ -722,7 +765,7 @@
         const impOnly = isActImportantOnly();
 
         const roomOpts = rooms.length > 1
-          ? `<select onchange="window.scSelectActRoom(this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100">${rooms.map(r => `<option value="${escapeHtml(r.roomCode || r.code)}" ${(r.roomCode || r.code) === scSelectedActRoom ? 'selected' : ''}>☁️ ${escapeHtml(r.roomName || r.name)}</option>`).join('')}</select>`
+          ? `<select data-change="scSelectActRoom" data-pass="value" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100">${rooms.map(r => `<option value="${escapeHtml(r.roomCode || r.code)}" ${(r.roomCode || r.code) === scSelectedActRoom ? 'selected' : ''}>☁️ ${escapeHtml(r.roomName || r.name)}</option>`).join('')}</select>`
           : '';
 
         const feedHtml = items.length === 0
@@ -735,8 +778,8 @@
                   <div class="shrink-0 mt-0.5">${av}</div>
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center justify-between gap-2">
-                      <span class="text-xs font-extrabold text-white truncate">${escapeHtml(it.who || 'Usuario')} <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 ml-1">${escapeHtml(it.module || '')}</span></span>
-                      <span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(dt)}</span>
+                      <span class="text-xs font-extrabold text-white truncate">${escapeHtml(it.who || 'Usuario')} <span class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 ml-1">${escapeHtml(it.module || '')}</span></span>
+                      <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(dt)}</span>
                     </div>
                     <p class="text-[11px] text-slate-200 mt-0.5">${escapeHtml(it.action || '')}</p>
                     ${it.note ? `<div class="mt-1 text-[11px] bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1 text-amber-200">💬 "${escapeHtml(it.note)}"</div>` : ''}
@@ -749,27 +792,27 @@
           ${roomOpts}
           <label class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 cursor-pointer">
             <span class="text-[11px] font-semibold text-slate-200">Avisar solo notas y cambios importantes</span>
-            <input type="checkbox" ${impOnly ? 'checked' : ''} onchange="toggleSyncActImpOnly(this.checked)" class="w-4 h-4 accent-emerald-500">
+            <input type="checkbox" ${impOnly ? 'checked' : ''} data-change="toggleSyncActImpOnly" data-pass="checked" class="w-4 h-4 accent-emerald-500">
           </label>
           <div class="space-y-2">${feedHtml}</div>
           <div class="pt-2 border-t border-slate-800 space-y-2">
             <div class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="sendSyncActivityNote('Listo ✓')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-emerald-300 border border-slate-700">Listo ✓</button>
-              <button type="button" onclick="sendSyncActivityNote('Voy en camino')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-sky-300 border border-slate-700">Voy en camino</button>
-              <button type="button" onclick="sendSyncActivityNote('Revisado 👍')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-amber-300 border border-slate-700">Revisado 👍</button>
+              <button type="button" data-action="sendSyncActivityNote" data-arg="Listo ✓" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-emerald-300 border border-slate-700">Listo ✓</button>
+              <button type="button" data-action="sendSyncActivityNote" data-arg="Voy en camino" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-sky-300 border border-slate-700">Voy en camino</button>
+              <button type="button" data-action="sendSyncActivityNote" data-arg="Revisado 👍" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-amber-300 border border-slate-700">Revisado 👍</button>
             </div>
             <div class="flex gap-1.5">
               <input id="ot-sc-act-note-inp" type="text" maxlength="140" placeholder="Escribe una nota rápida para la sala..." class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100">
-              <button id="ot-sc-act-send-btn" type="button" onclick="sendSyncActivityNote()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shrink-0">Enviar</button>
+              <button id="ot-sc-act-send-btn" type="button" data-action="sendSyncActivityNote" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shrink-0">Enviar</button>
             </div>
-            ${items.length ? `<button type="button" onclick="clearSyncActivityRoom('${escapeHtml(scSelectedActRoom)}')" class="w-full py-1.5 rounded-lg bg-red-500/10 text-red-300 text-[10px] font-bold border border-red-500/20">Limpiar historial de esta sala</button>` : ''}
+            ${items.length ? `<button type="button" data-action="clearSyncActivityRoom" data-arg="${escapeHtml(scSelectedActRoom)}" class="w-full py-1.5 rounded-lg bg-red-500/10 text-red-300 text-[11px] font-bold border border-red-500/20">Limpiar historial de esta sala</button>` : ''}
           </div>
         `;
         if (draftVal) {
           const newInp = document.getElementById('ot-sc-act-note-inp');
           if (newInp) {
             newInp.value = draftVal;
-            if (wasFocused) try { newInp.focus(); } catch (_) {}
+            if (wasFocused) try { newInp.focus(); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
           }
         }
       }
@@ -814,12 +857,49 @@
           const b = document.getElementById('ot-sc-body');
           if (b) b.innerHTML = '<div class="p-4 text-xs text-rose-300 text-center">No se pudo cargar una sala guardada. Intenta recargar o crear una nueva sala.</div>';
         }
-        try { window.syncAllOmniTaskRoomsNow(false, true); } catch (_) {}
-        try { window.fetchOmniTaskRoomActivity(); } catch (_) {}
+        try { window.syncAllOmniTaskRoomsNow(false, true); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
+        try { window.fetchOmniTaskRoomActivity(); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
       };
 
-      // Check unread room activity on startup and when returning to app
-      setTimeout(() => { if (typeof window.fetchOmniTaskRoomActivity === 'function') window.fetchOmniTaskRoomActivity(); }, 2500);
+      window.handleOmniTaskJoinLink = function (rawCode) {
+        const cleanCode = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        if (!cleanCode) return;
+        window._otPendingJoinCode = null;
+        if (typeof hasFullAccess === 'function' && !hasFullAccess()) {
+          if (typeof openPremiumPaywall === 'function') openPremiumPaywall('cloud_sync');
+          return;
+        }
+        window.openOmniTaskSyncCenter();
+        scSelectedCode = null;
+        scFormMode = 'join';
+        renderSyncCenter();
+        setTimeout(() => {
+          const codeInp = document.getElementById('ot-sc-inp-code');
+          if (codeInp) codeInp.value = cleanCode;
+          const userInp = document.getElementById('ot-sc-inp-user');
+          if (userInp && !userInp.value.trim()) userInp.focus();
+          else if (codeInp) codeInp.focus();
+        }, 50);
+        if (typeof showToast === 'function') showToast('Código listo', `Sala ${cleanCode} cargada. Pulsa Unirme.`, 'fa-cloud', 'text-sky-400');
+      };
+
+      // Check unread room activity and ?join= invite link on startup
+      setTimeout(() => {
+        if (typeof window.fetchOmniTaskRoomActivity === 'function') window.fetchOmniTaskRoomActivity();
+        try {
+          const params = new URLSearchParams(window.location.search || '');
+          const joinFromUrl = params.get('join') || '';
+          const pending = window._otPendingJoinCode || joinFromUrl;
+          if (pending) {
+            if (joinFromUrl && window.history && typeof window.history.replaceState === 'function') {
+              params.delete('join');
+              const qs = params.toString();
+              window.history.replaceState({}, '', window.location.pathname + (qs ? '?' + qs : '') + (window.location.hash || ''));
+            }
+            window.handleOmniTaskJoinLink(pending);
+          }
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
+      }, 950);
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && typeof window.fetchOmniTaskRoomActivity === 'function') {
           window.fetchOmniTaskRoomActivity();
@@ -831,7 +911,43 @@
         if (m) m.classList.add('hidden');
       };
 
-      window.scSelectRoom = function (code) { scSelectedCode = code; scFormMode = null; renderSyncCenter(); };
+      window.cleanupRoomExpiredInvites = async function (roomCode) {
+        try {
+          const rList = loadRooms();
+          const room = rList.find(x => x && x.roomCode === roomCode);
+          if (!room || room.role === 'guest' || !Array.isArray(room.sentInvites) || room.sentInvites.length === 0) return 0;
+          const now = Date.now();
+          const keep = [];
+          let removed = 0;
+          for (const item of room.sentInvites) {
+            if (!item || !item.code) continue;
+            if (item.expiresAt && now > Number(item.expiresAt)) {
+              try {
+                const delUrl = await window.otFirebaseAuthedUrl(`${DEFAULT_FB_URL}/omnitask_hub_invites/${encodeURIComponent(item.code)}.json`);
+                await (window.otFetchWithTimeout || fetch)(delUrl, { method: 'DELETE' });
+                removed++;
+              } catch (_err) { if (typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
+            } else {
+              keep.push(item);
+            }
+          }
+          if (keep.length !== room.sentInvites.length) {
+            room.sentInvites = keep;
+            saveRooms(rList);
+          }
+          return removed;
+        } catch (_err) {
+          if (typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err);
+          return 0;
+        }
+      };
+
+      window.scSelectRoom = function (code) {
+        scSelectedCode = code;
+        scFormMode = null;
+        renderSyncCenter();
+        setTimeout(() => { window.cleanupRoomExpiredInvites(code); }, 300);
+      };
       window.scGoBack = function () { scSelectedCode = null; scFormMode = null; renderSyncCenter(); };
       window.scToggleFormMode = function (mode) {
         if ((mode === 'create' || mode === 'join') && typeof hasPaidOrTrialProAccess === 'function' && !hasPaidOrTrialProAccess() && loadRooms().length >= 1) {
@@ -864,7 +980,9 @@
           roomCode: code,
           dbUrl: DEFAULT_FB_URL,
           role: 'creator',
-          hasSyncedOnce: true,
+          creatorUid: (typeof window.otGetFirebaseAuthUid === 'function' ? window.otGetFirebaseAuthUid() : ''),
+          hasSyncedOnce: false,
+          isPendingInitialCreate: true,
           userName: uName,
           members: { [devId]: { name: uName, role: 'creator', lastSeen: Date.now() } },
           kickedMembers: {},
@@ -880,15 +998,46 @@
       };
 
       window.scJoinRoomSubmit = async function () {
-        const code = (document.getElementById('ot-sc-inp-code')?.value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        const enteredCode = (document.getElementById('ot-sc-inp-code')?.value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
         const uName = (document.getElementById('ot-sc-inp-user')?.value || '').trim();
-        if (code.length < 4 || !uName) {
+        if (enteredCode.length < 4 || !uName) {
           if (typeof showToast === 'function') showToast('Completa los datos', 'Ingresa el código de la sala y tu nombre.', 'fa-circle-info', 'text-amber-400');
           return;
         }
         try {
+          let code = enteredCode;
+          let oneTimeInviteCode = null;
+          if (enteredCode.startsWith('INV-')) {
+            const invUrl = await window.otFirebaseAuthedUrl(`${DEFAULT_FB_URL}/omnitask_hub_invites/${encodeURIComponent(enteredCode)}.json`);
+            const invRes = await (window.otFetchWithTimeout || fetch)(invUrl, { method: 'GET', cache: 'no-store' });
+            if (!invRes.ok) {
+              if (typeof showToast === 'function') showToast('Sin conexión', 'No pudimos verificar el código en Firebase.', 'fa-wifi', 'text-rose-400');
+              return;
+            }
+            const invite = await invRes.json();
+            if (!invite || typeof invite !== 'object' || !invite.roomCode) {
+              if (typeof showToast === 'function') showToast('Código no válido', `El código "${enteredCode}" no existe o ya venció.`, 'fa-circle-exclamation', 'text-amber-400');
+              return;
+            }
+            if (invite.expiresAt && Date.now() > Number(invite.expiresAt)) {
+              try {
+                const delUrl = await window.otFirebaseAuthedUrl(`${DEFAULT_FB_URL}/omnitask_hub_invites/${encodeURIComponent(enteredCode)}.json`);
+                await (window.otFetchWithTimeout || fetch)(delUrl, { method: 'DELETE' });
+              } catch (_err) {
+                if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err);
+              }
+              if (typeof showToast === 'function') showToast('Código vencido', 'Esta invitación expiró después de 48 horas. Pide una nueva.', 'fa-clock', 'text-amber-400');
+              return;
+            }
+            if (invite.used === true) {
+              if (typeof showToast === 'function') showToast('Código ya usado', 'Este código personal ya fue utilizado. Pide una invitación nueva.', 'fa-lock', 'text-amber-400');
+              return;
+            }
+            code = String(invite.roomCode).trim().toUpperCase();
+            oneTimeInviteCode = enteredCode;
+          }
           const joinUrl = await window.otFirebaseAuthedUrl(`${DEFAULT_FB_URL}/omnitask_hub/${encodeURIComponent(code)}.json`);
-          const checkRes = await fetch(joinUrl, { method: 'GET', cache: 'no-store' });
+          const checkRes = await (window.otFetchWithTimeout || fetch)(joinUrl, { method: 'GET', cache: 'no-store' });
           if (!checkRes.ok) {
             if (typeof showToast === 'function') showToast('Sin conexión', 'No pudimos verificar la sala en Firebase.', 'fa-wifi', 'text-rose-400');
             return;
@@ -897,6 +1046,23 @@
           if (!remote || typeof remote !== 'object') {
             if (typeof showToast === 'function') showToast('Sala no encontrada', `El código "${code}" no existe o fue eliminado.`, 'fa-circle-exclamation', 'text-amber-400');
             return;
+          }
+          const joiningDevId = getDeviceId();
+          if (remote.kickedMembers && remote.kickedMembers[joiningDevId] && !oneTimeInviteCode) {
+            if (typeof showToast === 'function') showToast('Acceso restringido', 'Fuiste removido de esta sala. Pide una nueva invitación personal para volver a entrar.', 'fa-ban', 'text-rose-400');
+            return;
+          }
+          if (oneTimeInviteCode) {
+            try {
+              const markUrl = await window.otFirebaseAuthedUrl(`${DEFAULT_FB_URL}/omnitask_hub_invites/${encodeURIComponent(oneTimeInviteCode)}.json`);
+              await (window.otFetchWithTimeout || fetch)(markUrl, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ used: true, usedBy: getDeviceId(), usedByName: uName, usedAt: Date.now() })
+              });
+            } catch (_err) {
+              if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err);
+            }
           }
           saveAlias(uName);
           const rooms = loadRooms();
@@ -1003,13 +1169,13 @@
           try {
             const kDelUrl = await window.otFirebaseAuthedUrl(`${DEFAULT_FB_URL}/omnitask_hub/${encodeURIComponent(roomCode)}/members/${encodeURIComponent(targetDevId)}.json`);
             const kPutUrl = await window.otFirebaseAuthedUrl(`${DEFAULT_FB_URL}/omnitask_hub/${encodeURIComponent(roomCode)}/kickedMembers/${encodeURIComponent(targetDevId)}.json`);
-            await fetch(kDelUrl, { method: 'DELETE' });
-            await fetch(kPutUrl, {
+            await (window.otFetchWithTimeout || fetch)(kDelUrl, { method: 'DELETE' });
+            await (window.otFetchWithTimeout || fetch)(kPutUrl, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(room.kickedMembers[targetDevId])
             });
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
           renderSyncCenter();
           if (typeof showToast === 'function') showToast('Participante quitado', `${targetName} fue removido de la sala.`, 'fa-user-minus', 'text-amber-400');
         };
@@ -1032,19 +1198,19 @@
           try {
             if (isCreator) {
               const delRoomUrl = await window.otFirebaseAuthedUrl(`${DEFAULT_FB_URL}/omnitask_hub/${encodeURIComponent(code)}.json`);
-              await fetch(delRoomUrl, { method: 'DELETE' });
+              await (window.otFetchWithTimeout || fetch)(delRoomUrl, { method: 'DELETE' });
             } else {
               const delMemUrl = await window.otFirebaseAuthedUrl(`${DEFAULT_FB_URL}/omnitask_hub/${encodeURIComponent(code)}/members/${encodeURIComponent(devId)}.json`);
-              await fetch(delMemUrl, { method: 'DELETE' });
+              await (window.otFetchWithTimeout || fetch)(delMemUrl, { method: 'DELETE' });
             }
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
           try {
-            const leg = JSON.parse(localStorage.getItem('cal_baby_cloud_sync_v1') || '{}');
+            const leg = JSON.parse(window.OmniStore.get('cal_baby_cloud_sync_v1') || '{}');
             if (leg && String(leg.roomCode || '').toUpperCase() === code) {
-              localStorage.removeItem('cal_baby_cloud_sync_v1');
+              window.OmniStore.remove('cal_baby_cloud_sync_v1');
               if (typeof window.applyBabySyncConfigFromUnifiedPicker === 'function') window.applyBabySyncConfigFromUnifiedPicker(null, '');
             }
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
           scSelectedCode = null;
           renderSyncCenter();
           if (typeof showToast === 'function') showToast(isCreator ? 'Sala eliminada' : 'Saliste de la sala', `"${name}" desconectada.`, 'fa-link-slash', 'text-amber-400');
@@ -1077,8 +1243,8 @@
                         <span class="text-xs font-black truncate">🏠 ${escapeHtml(r.roomName || r.name)}</span>
                         ${roleBadge}
                       </div>
-                      <div class="text-[10.5px] text-slate-400 truncate">👥 ${escapeHtml(formatMembersNames(r))}</div>
-                      <div class="text-[10px] font-bold text-emerald-400">${cnt} ${cnt === 1 ? 'menú/perfil compartido' : 'menús/perfiles compartidos'}${r.lastSyncStr ? ' · ' + escapeHtml(r.lastSyncStr) : ''}</div>
+                      <div class="text-[11px] text-slate-400 truncate">👥 ${escapeHtml(formatMembersNames(r))}</div>
+                      <div class="text-[11px] font-bold text-emerald-400">${cnt} ${cnt === 1 ? 'menú/perfil compartido' : 'menús/perfiles compartidos'}${r.lastSyncStr ? ' · ' + escapeHtml(r.lastSyncStr) : ''}</div>
                     </div>
                     <span class="text-slate-400 text-base font-black shrink-0">›</span>
                   </button>`;
@@ -1132,7 +1298,7 @@
           <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-700/70 space-y-2">
             <div class="flex items-center justify-between gap-2">
               <div class="min-w-0">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Código de invitación</div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Código de invitación</div>
                 <div class="text-xs font-black text-slate-100 mt-0.5">${isRev ? escapeHtml(room.roomCode) : '🔒 ••••••'}</div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
@@ -1141,7 +1307,7 @@
                 <button type="button" data-sc-action="share-invite" data-name="${escapeHtml(room.name)}" data-code="${escapeHtml(room.roomCode)}" class="px-2 py-1.5 rounded-lg bg-emerald-600/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold" title="Compartir">📤</button>
               </div>
             </div>
-            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-800 text-[10px] text-slate-400">
+            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-800 text-[11px] text-slate-400">
               <span class="truncate">${room.lastSyncStr ? '✓ Sincronizado ' + escapeHtml(room.lastSyncStr) + (room.lastUpdatedBy ? ' · ' + escapeHtml(room.lastUpdatedBy) : '') : 'Listo para sincronizar'}</span>
               <button type="button" data-sc-action="sync-now" class="text-sky-300 font-bold shrink-0">🔄 Actualizar</button>
             </div>
@@ -1149,10 +1315,10 @@
 
           <div class="space-y-1.5">
             <div class="flex items-center justify-between gap-2">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">👥 Participantes (${memberEntries.length})</div>
-              <button type="button" onclick="toggleSyncRoomAvatarPicker()" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-cyan-300 border border-slate-700 cursor-pointer">🎭 Mi avatar</button>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">👥 Participantes (${memberEntries.length})</div>
+              <button type="button" data-action="toggleSyncRoomAvatarPicker" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-cyan-300 border border-slate-700 cursor-pointer">🎭 Mi avatar</button>
             </div>
-            ${scShowMyAvatarPicker ? `<div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 space-y-1.5"><div class="text-[10px] font-bold text-slate-300">Elige tu avatar para esta sala:</div><div id="ot-sc-my-avatar-grid" class="grid grid-cols-5 gap-1.5 max-h-36 overflow-y-auto pr-0.5"></div></div>` : ''}
+            ${scShowMyAvatarPicker ? `<div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-700/80 space-y-1.5"><div class="text-[11px] font-bold text-slate-300">Elige tu avatar para esta sala:</div><div id="ot-sc-my-avatar-grid" class="grid grid-cols-5 gap-1.5 max-h-36 overflow-y-auto pr-0.5"></div></div>` : ''}
             <div class="flex flex-wrap gap-1.5">
               ${memberEntries.map(([dId, m]) => {
                 const avId = (dId === myDevId) ? getSavedRoomAvatarId() : (m.avatarId || 'emoji');
@@ -1170,7 +1336,7 @@
           </div>
 
           <div class="space-y-2 pt-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Mantenciones y Finanzas (toca los tuyos para compartir)</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Mantenciones y Finanzas (toca los tuyos para compartir)</div>
             <div class="flex flex-wrap gap-1.5">
               ${eventsFin.map(it => {
                 const locked = !!it.lockedByRoom;
@@ -1182,7 +1348,7 @@
           </div>
 
           <div class="space-y-2 pt-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Familia y Salud</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Familia y Salud</div>
             <div class="flex flex-wrap gap-1.5">
               ${famHealth.length ? famHealth.map(it => {
                 const locked = !!it.lockedByRoom;
@@ -1222,38 +1388,21 @@
       }
 
       // ---- UNIFIED BIDIRECTIONAL MERGE (updatedAt + deletedIds) ----
-      function isValidSyncId(id) {
-        return typeof id === 'string' && /^[A-Za-z0-9_.:-]{1,80}$/.test(id);
-      }
-      function mergeByIdWithTimestamp(localArr, remoteArr, deletedMap) {
-        const del = deletedMap || {};
-        const map = new Map();
-        (Array.isArray(localArr) ? localArr : []).forEach(it => {
-          if (it && it.id && !del[it.id]) map.set(it.id, it);
-        });
-        (Array.isArray(remoteArr) ? remoteArr : []).forEach(rit => {
-          if (!rit || !rit.id || del[rit.id]) return;
-          const lit = map.get(rit.id);
-          if (!lit || Number(rit.updatedAt || 0) > Number(lit.updatedAt || 0)) {
-            map.set(rit.id, rit);
-          }
-        });
-        return Array.from(map.values());
-      }
-
+      function isValidSyncId(id) { return window._otSyncHubHelpers.isValidSyncId(id); }
+      function mergeByIdWithTimestamp(localArr, remoteArr, deletedMap) { return window._otSyncHubHelpers.mergeByIdWithTimestamp(localArr, remoteArr, deletedMap); }
       async function syncSingleHubRoom(room, forcePush, retryDepth) {
         const rawUrl = `${DEFAULT_FB_URL}/omnitask_hub/${encodeURIComponent(room.roomCode)}.json`;
         const url = typeof window.otFirebaseAuthedUrl === 'function' ? await window.otFirebaseAuthedUrl(rawUrl) : rawUrl;
         const devId = getDeviceId();
         try {
-          const res = await fetch(url, {
+          const res = await (window.otFetchWithTimeout || fetch)(url, {
             method: 'GET',
             headers: { 'Accept': 'application/json' },
             cache: 'no-store'
           });
           if (!res.ok) {
             room.lastSyncOk = false;
-            if (res.status === 401) { try { localStorage.removeItem('omnitask_fb_auth_v1'); } catch (_) {} }
+            if (res.status === 401) { try { window.OmniStore.remove('omnitask_fb_auth_v1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); } }
             return { ok: false, status: res.status };
           }
           try {
@@ -1262,12 +1411,12 @@
               const srvMs = Date.parse(srvDate);
               if (Number.isFinite(srvMs)) window._otServerClockOffsetMs = srvMs - Date.now();
             }
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
           const etag = res.headers.get('ETag') || '';
           const remote = await res.json();
 
-          // Detect creator-deleted room on guest devices
-          if (remote === null && room.role === 'guest' && room.hasSyncedOnce) {
+          // Detect room deleted in Firebase (both creator and guest, or restored from an older backup)
+          if (remote === null && room.hasSyncedOnce && !room.isPendingInitialCreate) {
             return { ok: true, removedByCreator: true, roomCode: room.roomCode, roomName: room.name };
           }
 
@@ -1282,9 +1431,9 @@
 
           const nowMs = typeof window.otNowMs === 'function' ? window.otNowMs() : Date.now();
           const localHubDel = loadHubDeleted();
-          const btInit = JSON.parse(localStorage.getItem('baby_tracker_multi_v1') || '{"babies":[],"deletedIds":{}}');
-          const spInit = JSON.parse(localStorage.getItem('cal_shift_profiles_v1') || '{"profiles":[],"deletedIds":{}}');
-          const bpInit = JSON.parse(localStorage.getItem('cal_bill_profiles_v1') || '{"profiles":[],"deletedIds":{}}');
+          const btInit = JSON.parse(window.OmniStore.get('baby_tracker_multi_v1') || '{"babies":[],"deletedIds":{}}');
+          const spInit = JSON.parse(window.OmniStore.get('cal_shift_profiles_v1') || '{"profiles":[],"deletedIds":{}}');
+          const bpInit = JSON.parse(window.OmniStore.get('cal_bill_profiles_v1') || '{"profiles":[],"deletedIds":{}}');
           const localShiftDel = typeof getPrunedDeletedShiftIds === 'function' ? getPrunedDeletedShiftIds() : {};
 
           const mergedDel = {
@@ -1292,23 +1441,35 @@
             vehicles: pruneTombstoneMap(Object.assign({}, localHubDel.vehicles || {}, (remote && remote.deletedIds && remote.deletedIds.vehicles) || {}), nowMs),
             medications: pruneTombstoneMap(Object.assign({}, localHubDel.medications || {}, (remote && remote.deletedIds && remote.deletedIds.medications) || {}), nowMs),
             healthControls: pruneTombstoneMap(Object.assign({}, localHubDel.healthControls || {}, (remote && remote.deletedIds && remote.deletedIds.healthControls) || {}), nowMs),
-            pets: pruneTombstoneMap(Object.assign({}, JSON.parse(localStorage.getItem(PETS_DEL_KEY) || '{}'), (remote && remote.deletedIds && remote.deletedIds.pets) || {}), nowMs),
-            patients: pruneTombstoneMap(Object.assign({}, (JSON.parse(localStorage.getItem(PATIENTS_KEY) || '{}').deletedIds || {}), (remote && remote.deletedIds && remote.deletedIds.patients) || {}), nowMs),
+            pets: pruneTombstoneMap(Object.assign({}, JSON.parse(window.OmniStore.get(PETS_DEL_KEY) || '{}'), (remote && remote.deletedIds && remote.deletedIds.pets) || {}), nowMs),
+            patients: pruneTombstoneMap(Object.assign({}, (JSON.parse(window.OmniStore.get(PATIENTS_KEY) || '{}').deletedIds || {}), (remote && remote.deletedIds && remote.deletedIds.patients) || {}), nowMs),
             babies: pruneTombstoneMap(Object.assign({}, btInit.deletedIds || {}, (remote && remote.deletedIds && remote.deletedIds.babies) || {}), nowMs),
             shiftProfiles: pruneTombstoneMap(Object.assign({}, spInit.deletedIds || {}, (remote && remote.deletedIds && remote.deletedIds.shiftProfiles) || {}), nowMs),
             billProfiles: pruneTombstoneMap(Object.assign({}, bpInit.deletedIds || {}, (remote && remote.deletedIds && remote.deletedIds.billProfiles) || {}), nowMs),
             shifts: pruneTombstoneMap(Object.assign({}, localShiftDel, (remote && remote.deletedIds && remote.deletedIds.shifts) || {}), nowMs)
           };
-          localStorage.setItem(HUB_DEL_KEY, JSON.stringify({
+          window.OmniStore.set(HUB_DEL_KEY, JSON.stringify({
             bills: mergedDel.bills,
             vehicles: mergedDel.vehicles,
             medications: mergedDel.medications,
             healthControls: mergedDel.healthControls
           }));
-          localStorage.setItem(PETS_DEL_KEY, JSON.stringify(mergedDel.pets));
+          window.OmniStore.set(PETS_DEL_KEY, JSON.stringify(mergedDel.pets));
 
           if (remote && typeof remote === 'object') {
             room.hasSyncedOnce = true;
+            room.isPendingInitialCreate = false;
+            // Auto-stampar creatorUid en salas antiguas cuando las abre el creador
+            if (room.role === 'creator' && (!remote.creatorUid || remote.creatorUid === '')) {
+              const myUid = typeof window.otGetFirebaseAuthUid === 'function' ? window.otGetFirebaseAuthUid() : '';
+              if (myUid) {
+                room.creatorUid = myUid;
+                (window.otFetchWithTimeout || fetch)(
+                  await window.otFirebaseAuthedUrl(`${DEFAULT_FB_URL}/omnitask_hub/${encodeURIComponent(room.roomCode)}.json`),
+                  { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ creatorUid: myUid }) }
+                ).catch(_err => { if (typeof window.reportAppError === 'function') window.reportAppError('creatorUid-autostamp', _err); });
+              }
+            }
             if (remote.roomName && room.role === 'guest') room.name = remote.roomName;
             if (remote.updatedBy) room.lastUpdatedBy = remote.updatedBy;
             if (remote.kickedMembers && typeof remote.kickedMembers === 'object') {
@@ -1354,49 +1515,52 @@
 
             // 1. Bill Profiles + Bills
             if (Array.isArray(remote.billProfiles) && remote.billProfiles.length > 0) {
-              const prevBpRaw = localStorage.getItem('cal_bill_profiles_v1') || '{"activeProfileId":"fin_1","profiles":[{"id":"fin_1","name":"Mis Finanzas","emoji":"💸"}],"deletedIds":{}}';
+              const prevBpRaw = window.OmniStore.get('cal_bill_profiles_v1') || '{"activeProfileId":"","profiles":[],"deletedIds":{}}';
               const bps = JSON.parse(prevBpRaw);
+              const localBpIds = new Set((bps.profiles || []).filter(x => x && !x.isCloudShared).map(x => x.id));
               bps.deletedIds = mergedDel.billProfiles;
-              bps.profiles = mergeByIdWithTimestamp(bps.profiles || [], remote.billProfiles, mergedDel.billProfiles);
+              const taggedRemoteBp = remote.billProfiles.map(rbp => (rbp && rbp.id && !localBpIds.has(rbp.id)) ? Object.assign({}, rbp, { isCloudShared: true }) : rbp);
+              bps.profiles = mergeByIdWithTimestamp(bps.profiles || [], taggedRemoteBp, mergedDel.billProfiles);
+              if (!bps.activeProfileId && bps.profiles[0]) bps.activeProfileId = bps.profiles[0].id;
               remote.billProfiles.forEach(rbp => { if (rbp && rbp.id && !mergedDel.billProfiles[rbp.id]) { const ts = Number(rMTs['bp:' + rbp.id] || 0); if (ts >= Number(lMTs['bp:' + rbp.id] || 0)) room.sharedModules.billProfiles[rbp.id] = true; } });
               const nextBpRaw = JSON.stringify(bps);
               if (nextBpRaw !== prevBpRaw) {
-                localStorage.setItem('cal_bill_profiles_v1', nextBpRaw);
+                window.OmniStore.set('cal_bill_profiles_v1', nextBpRaw);
                 if (typeof window.renderBillProfilesBar === 'function') window.renderBillProfilesBar();
               }
             }
             const activeBpIdsPull = new Set(Object.keys(room.sharedModules.billProfiles || {}).filter(k => room.sharedModules.billProfiles[k]));
             if ((activeBpIdsPull.size > 0 || room.sharedModules.bills) && Array.isArray(remote.bills)) {
-              const prevRaw = localStorage.getItem(BILLS_KEY) || '[]';
+              const prevRaw = window.OmniStore.get(BILLS_KEY) || '[]';
               const scopedRemote = activeBpIdsPull.size > 0
                 ? remote.bills.filter(rb => rb && activeBpIdsPull.has(rb.profileId || 'fin_1'))
                 : remote.bills;
               const merged = mergeByIdWithTimestamp(JSON.parse(prevRaw), scopedRemote, mergedDel.bills);
               const nextRaw = JSON.stringify(merged);
               if (nextRaw !== prevRaw) {
-                localStorage.setItem(BILLS_KEY, nextRaw);
+                window.OmniStore.set(BILLS_KEY, nextRaw);
                 if (typeof window.renderBillsView === 'function') window.renderBillsView();
               }
             }
             // 2. Vehicles
             if (Array.isArray(remote.vehicles) && remote.vehicles.length > 0) {
-              const prevRaw = localStorage.getItem(VEHICLES_KEY) || '[]';
+              const prevRaw = window.OmniStore.get(VEHICLES_KEY) || '[]';
               const merged = mergeByIdWithTimestamp(JSON.parse(prevRaw), remote.vehicles, mergedDel.vehicles);
               remote.vehicles.forEach(rv => { if (rv && rv.id && !mergedDel.vehicles[rv.id]) { const ts = Number(rMTs['veh:' + rv.id] || 0); if (ts >= Number(lMTs['veh:' + rv.id] || 0)) room.sharedModules.vehicles[rv.id] = true; } });
               const nextRaw = JSON.stringify(merged);
               if (nextRaw !== prevRaw) {
-                localStorage.setItem(VEHICLES_KEY, nextRaw);
+                window.OmniStore.set(VEHICLES_KEY, nextRaw);
                 if (typeof window.renderVehiclesView === 'function') window.renderVehiclesView();
               }
             }
             // 3. Pets
             if (Array.isArray(remote.pets) && remote.pets.length > 0) {
-              const prevRaw = localStorage.getItem(PETS_KEY) || '[]';
+              const prevRaw = window.OmniStore.get(PETS_KEY) || '[]';
               const merged = mergeByIdWithTimestamp(JSON.parse(prevRaw), remote.pets, mergedDel.pets);
               remote.pets.forEach(rp => { if (rp && rp.id && !mergedDel.pets[rp.id]) { const ts = Number(rMTs['pet:' + rp.id] || 0); if (ts >= Number(lMTs['pet:' + rp.id] || 0)) room.sharedModules.pets[rp.id] = true; } });
               const nextRaw = JSON.stringify(merged);
               if (nextRaw !== prevRaw) {
-                localStorage.setItem(PETS_KEY, nextRaw);
+                window.OmniStore.set(PETS_KEY, nextRaw);
                 if (typeof window.renderPetsView === 'function') window.renderPetsView();
               }
             }
@@ -1404,20 +1568,22 @@
             if (Array.isArray(remote.patients) && remote.patients.length > 0) {
               const patIdsPullSet = new Set(Object.keys(room.sharedModules.patients || {}).filter(k => room.sharedModules.patients[k]));
               let healthChanged = false;
-              const prevPatRaw = localStorage.getItem(PATIENTS_KEY) || '{"activePatientId":"pat_1","patients":[],"deletedIds":{}}';
+              const prevPatRaw = window.OmniStore.get(PATIENTS_KEY) || '{"activePatientId":"","patients":[],"deletedIds":{}}';
               const ps = JSON.parse(prevPatRaw);
+              const localPatIds = new Set((ps.patients || []).filter(x => x && !x.isCloudShared).map(x => x.id));
               ps.deletedIds = mergedDel.patients;
-              ps.patients = mergeByIdWithTimestamp(ps.patients || [], remote.patients, mergedDel.patients);
+              const taggedRemotePat = remote.patients.map(rp => (rp && rp.id && !localPatIds.has(rp.id)) ? Object.assign({}, rp, { isCloudShared: true }) : rp);
+              ps.patients = mergeByIdWithTimestamp(ps.patients || [], taggedRemotePat, mergedDel.patients);
               remote.patients.forEach(rp => { if (rp && rp.id && !mergedDel.patients[rp.id]) { const ts = Number(rMTs['pat:' + rp.id] || 0); if (ts >= Number(lMTs['pat:' + rp.id] || 0)) room.sharedModules.patients[rp.id] = true; } });
               if (ps.patients.length > 0 && !ps.patients.some(x => x.id === ps.activePatientId)) ps.activePatientId = ps.patients[0].id;
               const nextPatRaw = JSON.stringify(ps);
-              if (nextPatRaw !== prevPatRaw) { localStorage.setItem(PATIENTS_KEY, nextPatRaw); healthChanged = true; }
+              if (nextPatRaw !== prevPatRaw) { window.OmniStore.set(PATIENTS_KEY, nextPatRaw); healthChanged = true; }
               if (Array.isArray(remote.medications) && Array.isArray(medications)) {
                 const prevM = JSON.stringify(medications);
                 const nextM = mergeByIdWithTimestamp(medications, remote.medications, mergedDel.medications);
                 if (JSON.stringify(nextM) !== prevM) {
                   medications = nextM;
-                  try { localStorage.setItem('mimedicina_meds_v2', JSON.stringify(medications)); } catch (_) {}
+                  try { window.OmniStore.set('mimedicina_meds_v2', JSON.stringify(medications)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
                   healthChanged = true;
                 }
               }
@@ -1426,13 +1592,13 @@
                 const nextC = mergeByIdWithTimestamp(healthControls, remote.healthControls, mergedDel.healthControls);
                 if (JSON.stringify(nextC) !== prevC) {
                   healthControls = nextC;
-                  try { localStorage.setItem('mimedicina_controls_v1', JSON.stringify(healthControls)); } catch (_) {}
+                  try { window.OmniStore.set('mimedicina_controls_v1', JSON.stringify(healthControls)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
                   healthChanged = true;
                 }
               }
               if (remote.medLogs && typeof remote.medLogs === 'object' && typeof medLogs === 'object' && medLogs) {
                 const patMedIds = new Set((Array.isArray(medications) ? medications : []).filter(m => m && patIdsPullSet.has(m.patientId || 'pat_1')).map(m => m.id));
-                const lTsMap = JSON.parse(localStorage.getItem('cal_medlog_ts_v1') || '{}');
+                const lTsMap = JSON.parse(window.OmniStore.get('cal_medlog_ts_v1') || '{}');
                 const rTsMap = (remote.medLogTs && typeof remote.medLogTs === 'object') ? remote.medLogTs : {};
                 const prevLogs = JSON.stringify(medLogs);
                 Object.keys(remote.medLogs).forEach(lk => {
@@ -1448,10 +1614,13 @@
                   }
                 });
                 if (JSON.stringify(medLogs) !== prevLogs) {
+                  if (typeof window.syncAllUpcomingNativeAlarms === 'function') {
+                    setTimeout(() => window.syncAllUpcomingNativeAlarms({ silent: true }), 400);
+                  }
                   try {
-                    localStorage.setItem('mimedicina_logs_v2', JSON.stringify(medLogs));
-                    localStorage.setItem('cal_medlog_ts_v1', JSON.stringify(lTsMap));
-                  } catch (_) {}
+                    window.OmniStore.set('mimedicina_logs_v2', JSON.stringify(medLogs));
+                    window.OmniStore.set('cal_medlog_ts_v1', JSON.stringify(lTsMap));
+                  } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
                   healthChanged = true;
                 }
               }
@@ -1499,13 +1668,28 @@
               out.health.medicalControls = mergeSubArr(lb.health && lb.health.medicalControls, rb.health && rb.health.medicalControls, delObj);
               out.health.medications = mergeSubArr(lb.health && lb.health.medications, rb.health && rb.health.medications, delObj);
               out.health.vaccines = mergeSubArr(lb.health && lb.health.vaccines, rb.health && rb.health.vaccines, delObj);
-              out.health.medLogs = Object.assign({}, (older.health && older.health.medLogs) || {}, (newer.health && newer.health.medLogs) || {});
+              const lMl = (lb.health && lb.health.medLogs) || {};
+              const rMl = (rb.health && rb.health.medLogs) || {};
+              const lMlTs = (lb.health && lb.health.medLogTs) || {};
+              const rMlTs = (rb.health && rb.health.medLogTs) || {};
+              const mergedMl = Object.assign({}, lMl);
+              const mergedMlTs = Object.assign({}, lMlTs);
+              Object.keys(rMl).forEach(lk => {
+                const lt = Number(lMlTs[lk] || 0);
+                const rt = Number(rMlTs[lk] || 0);
+                if (rt > lt || (lt === 0 && rMl[lk])) {
+                  mergedMl[lk] = !!rMl[lk];
+                  if (rt > lt) mergedMlTs[lk] = rt;
+                }
+              });
+              out.health.medLogs = mergedMl;
+              out.health.medLogTs = mergedMlTs;
               out.development = Object.assign({}, older.development || {}, newer.development || {});
               out.development.milestones = mergeSubArr(lb.development && lb.development.milestones, rb.development && rb.development.milestones, delObj);
               return out;
             };
             if (Array.isArray(remote.babies) && remote.babies.length > 0) {
-              const prevBtRaw = localStorage.getItem('baby_tracker_multi_v1') || '{"babies":[],"deletedIds":{}}';
+              const prevBtRaw = window.OmniStore.get('baby_tracker_multi_v1') || '{"babies":[],"deletedIds":{}}';
               const bt = JSON.parse(prevBtRaw);
               bt.deletedIds = mergedDel.babies;
               const bMap = new Map();
@@ -1547,21 +1731,24 @@
               remote.babies.forEach(rb => { if (rb && rb.id && !mergedDel.babies[rb.id]) { const ts = Number(rMTs['baby:' + rb.id] || 0); if (ts >= Number(lMTs['baby:' + rb.id] || 0)) room.sharedModules.babies[rb.id] = true; } });
               const nextBtRaw = JSON.stringify(bt);
               if (nextBtRaw !== prevBtRaw) {
-                localStorage.setItem('baby_tracker_multi_v1', nextBtRaw);
+                window.OmniStore.set('baby_tracker_multi_v1', nextBtRaw);
                 if (typeof window.setBabyTrackerState === 'function') window.setBabyTrackerState(bt);
                 if (typeof window.renderBabyTrackerView === 'function') window.renderBabyTrackerView();
               }
             }
             // 6. Perfiles de Turnos + turnos diarios (with shift tombstones!)
             if (Array.isArray(remote.shiftProfiles) && remote.shiftProfiles.length > 0) {
-              const prevSpRaw = localStorage.getItem('cal_shift_profiles_v1') || '{"activeProfileId":"sp_1","profiles":[{"id":"sp_1","name":"Mis Turnos","emoji":"🕒"}],"deletedIds":{}}';
+              const prevSpRaw = window.OmniStore.get('cal_shift_profiles_v1') || '{"activeProfileId":"","profiles":[],"deletedIds":{}}';
               const sps = JSON.parse(prevSpRaw);
+              const localSpIds = new Set((sps.profiles || []).filter(x => x && !x.isCloudShared).map(x => x.id));
               sps.deletedIds = mergedDel.shiftProfiles;
-              sps.profiles = mergeByIdWithTimestamp(sps.profiles || [], remote.shiftProfiles, mergedDel.shiftProfiles);
+              const taggedRemoteSp = remote.shiftProfiles.map(rsp => (rsp && rsp.id && !localSpIds.has(rsp.id)) ? Object.assign({}, rsp, { isCloudShared: true }) : rsp);
+              sps.profiles = mergeByIdWithTimestamp(sps.profiles || [], taggedRemoteSp, mergedDel.shiftProfiles);
+              if (!sps.activeProfileId && sps.profiles[0]) sps.activeProfileId = sps.profiles[0].id;
               remote.shiftProfiles.forEach(rsp => { if (rsp && rsp.id && !mergedDel.shiftProfiles[rsp.id]) { const ts = Number(rMTs['sp:' + rsp.id] || 0); if (ts >= Number(lMTs['sp:' + rsp.id] || 0)) room.sharedModules.shiftProfiles[rsp.id] = true; } });
               const nextSpRaw = JSON.stringify(sps);
               if (nextSpRaw !== prevSpRaw) {
-                localStorage.setItem('cal_shift_profiles_v1', nextSpRaw);
+                window.OmniStore.set('cal_shift_profiles_v1', nextSpRaw);
                 if (typeof window.renderShiftProfilesBar === 'function') window.renderShiftProfilesBar();
               }
             }
@@ -1597,21 +1784,21 @@
           const bpIdsPush = new Set(Object.keys(room.sharedModules.billProfiles || {}).filter(k => room.sharedModules.billProfiles[k]));
           if (bpIdsPush.size > 0 || room.sharedModules.bills) {
             try {
-              const bps = JSON.parse(localStorage.getItem('cal_bill_profiles_v1') || '{"profiles":[{"id":"fin_1","name":"Mis Finanzas","emoji":"💸"}]}');
+              const bps = JSON.parse(window.OmniStore.get('cal_bill_profiles_v1') || '{"profiles":[{"id":"fin_1","name":"Mis Finanzas","emoji":"💸"}]}');
               if (bpIdsPush.size > 0) corePayload.billProfiles = (bps.profiles || []).filter(bp => bp && bpIdsPush.has(bp.id));
-            } catch (_) {}
-            const allBillsPush = JSON.parse(localStorage.getItem(BILLS_KEY) || '[]');
+            } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
+            const allBillsPush = JSON.parse(window.OmniStore.get(BILLS_KEY) || '[]');
             corePayload.bills = allBillsPush.filter(b => b && b.shared !== false && (bpIdsPush.size === 0 || bpIdsPush.has(b.profileId || 'fin_1')));
           }
           const vIds = new Set(Object.keys(room.sharedModules.vehicles || {}).filter(k => room.sharedModules.vehicles[k]));
-          if (vIds.size > 0) corePayload.vehicles = JSON.parse(localStorage.getItem(VEHICLES_KEY) || '[]').filter(v => v && vIds.has(v.id));
+          if (vIds.size > 0) corePayload.vehicles = JSON.parse(window.OmniStore.get(VEHICLES_KEY) || '[]').filter(v => v && vIds.has(v.id));
 
           const pIds = new Set(Object.keys(room.sharedModules.pets || {}).filter(k => room.sharedModules.pets[k]));
-          if (pIds.size > 0) corePayload.pets = JSON.parse(localStorage.getItem(PETS_KEY) || '[]').filter(p => p && pIds.has(p.id));
+          if (pIds.size > 0) corePayload.pets = JSON.parse(window.OmniStore.get(PETS_KEY) || '[]').filter(p => p && pIds.has(p.id));
 
           const patIds = new Set(Object.keys(room.sharedModules.patients || {}).filter(k => room.sharedModules.patients[k]));
           if (patIds.size > 0) {
-            const ps = JSON.parse(localStorage.getItem(PATIENTS_KEY) || '{"patients":[]}');
+            const ps = JSON.parse(window.OmniStore.get(PATIENTS_KEY) || '{"patients":[]}');
             corePayload.patients = (ps.patients || []).filter(p => p && patIds.has(p.id));
             const sharedMeds = (Array.isArray(medications) ? medications : []).filter(m => m && patIds.has(m.patientId || 'pat_1'));
             corePayload.medications = sharedMeds;
@@ -1619,7 +1806,7 @@
             const sharedMedIdSet = new Set(sharedMeds.map(m => m.id));
             const outLogs = {};
             const outLogTs = {};
-            const lTsPush = JSON.parse(localStorage.getItem('cal_medlog_ts_v1') || '{}');
+            const lTsPush = JSON.parse(window.OmniStore.get('cal_medlog_ts_v1') || '{}');
             if (typeof medLogs === 'object' && medLogs) {
               Object.keys(medLogs).forEach(lk => {
                 const parts = String(lk).split('_');
@@ -1638,16 +1825,16 @@
 
           const bIds = new Set(Object.keys(room.sharedModules.babies || {}).filter(k => room.sharedModules.babies[k]));
           if (bIds.size > 0) {
-            const bt = JSON.parse(localStorage.getItem('baby_tracker_multi_v1') || '{"babies":[]}');
+            const bt = JSON.parse(window.OmniStore.get('baby_tracker_multi_v1') || '{"babies":[]}');
             corePayload.babies = (bt.babies || []).filter(b => b && bIds.has(b.id));
           }
 
           const spIdsPush = new Set(Object.keys(room.sharedModules.shiftProfiles || {}).filter(k => room.sharedModules.shiftProfiles[k]));
           if (spIdsPush.size > 0) {
             try {
-              const sps = JSON.parse(localStorage.getItem('cal_shift_profiles_v1') || '{"profiles":[{"id":"sp_1","name":"Mis Turnos","emoji":"🕒"}]}');
+              const sps = JSON.parse(window.OmniStore.get('cal_shift_profiles_v1') || '{"profiles":[{"id":"sp_1","name":"Mis Turnos","emoji":"🕒"}]}');
               corePayload.shiftProfiles = (sps.profiles || []).filter(sp => sp && spIdsPush.has(sp.id));
-            } catch (_) {}
+            } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
             if (typeof dayDataMap === 'object' && dayDataMap) {
               const outDays = {};
               Object.keys(dayDataMap).forEach(dk => {
@@ -1669,19 +1856,20 @@
               updatedBy: room.userName || getSavedAlias() || 'Usuario',
               members: room.members
             }, corePayload);
-            const putRes = await fetch(url, {
+            const putRes = await (window.otFetchWithTimeout || fetch)(url, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(fullPayload)
             });
             if (!putRes.ok) {
               room.lastSyncOk = false;
-              if (putRes.status === 401) { try { localStorage.removeItem('omnitask_fb_auth_v1'); } catch (_) {} }
+              if (putRes.status === 401) { try { window.OmniStore.remove('omnitask_fb_auth_v1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); } }
               return { ok: false, status: putRes.status };
             }
             scLastPushedHash[room.roomCode] = coreHash;
             scLastHeartbeat[room.roomCode] = nowMs;
             room.hasSyncedOnce = true;
+            room.isPendingInitialCreate = false;
           }
 
           const now = new Date();
@@ -1721,9 +1909,9 @@
               delete scLastPushedHash[x.code];
               if (scSelectedCode === x.code) scSelectedCode = null;
               try {
-                const leg = JSON.parse(localStorage.getItem('cal_baby_cloud_sync_v1') || '{}');
-                if (leg && String(leg.roomCode || '').toUpperCase() === x.code) localStorage.removeItem('cal_baby_cloud_sync_v1');
-              } catch (_) {}
+                const leg = JSON.parse(window.OmniStore.get('cal_baby_cloud_sync_v1') || '{}');
+                if (leg && String(leg.roomCode || '').toUpperCase() === x.code) window.OmniStore.remove('cal_baby_cloud_sync_v1');
+              } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('14-sync-hub-ui.js', _err); }
               if (typeof showToast === 'function') {
                 showToast(
                   x.kicked ? 'Removido de sala' : 'Sala cerrada',
@@ -1742,7 +1930,7 @@
               const authHint = window._otLastAuthError ? ' (' + window._otLastAuthError + ')' : '';
               showToast(
                 failStatus === 401 || failStatus === 403 ? 'Acceso bloqueado (' + failStatus + ')' : 'Sin conexión',
-                failStatus ? 'Firebase respondió código ' + failStatus + authHint + '.' : 'No se pudo completar la sincronización.',
+                (function(){ if (typeof window.otTrackEvent === 'function') window.otTrackEvent('sync_error', { status: failStatus || 0 }); return failStatus ? 'Firebase respondió código ' + failStatus + authHint + '.' : 'No se pudo completar la sincronización.'; })(),
                 'fa-wifi',
                 'text-amber-400'
               );

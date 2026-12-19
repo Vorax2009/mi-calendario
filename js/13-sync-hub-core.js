@@ -5,7 +5,7 @@
 
       function loadPatientsStore() {
         try {
-          const raw = localStorage.getItem(PATIENTS_KEY);
+          const raw = window.OmniStore.get(PATIENTS_KEY);
           if (raw) {
             const p = JSON.parse(raw);
             if (p && Array.isArray(p.patients) && p.patients.length > 0) {
@@ -14,7 +14,7 @@
               return p;
             }
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
         return {
           activePatientId: 'pat_1',
           patients: [{ id: 'pat_1', name: 'Paciente 1', emoji: '🧑', cloudSyncEnabled: false, updatedAt: Date.now() }],
@@ -22,7 +22,7 @@
         };
       }
       function savePatientsStore(store) {
-        try { localStorage.setItem(PATIENTS_KEY, JSON.stringify(store)); } catch (_) {}
+        try { window.OmniStore.set(PATIENTS_KEY, JSON.stringify(store)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
       }
 
       window.getActiveHealthPatientId = function () {
@@ -41,6 +41,48 @@
         if (typeof renderMedsView === 'function') renderMedsView();
       };
 
+
+      window._otProfileBarExpanded = window._otProfileBarExpanded || {};
+      window._otProfileBarRerender = window._otProfileBarRerender || {};
+      window.toggleProfileBar = function (barId) {
+        if (!barId) return;
+        window._otProfileBarExpanded[barId] = !window._otProfileBarExpanded[barId];
+        const fn = window._otProfileBarRerender[barId];
+        if (typeof fn === 'function') fn();
+      };
+      window.otRenderCollapsibleProfileBar = function (bar, cfg) {
+        if (!bar || !cfg) return;
+        if (cfg.hideWhenSingle && Number(cfg.count || 0) <= 1) {
+          bar.innerHTML = '';
+          bar.classList.add('hidden');
+          return;
+        }
+        const barId = bar.id || cfg.id || 'default';
+        if (typeof cfg.rerender === 'function') window._otProfileBarRerender[barId] = cfg.rerender;
+        if (window._otProfileBarExpanded[barId] === undefined && cfg.defaultExpanded) {
+          window._otProfileBarExpanded[barId] = true;
+        }
+        const expanded = !!window._otProfileBarExpanded[barId];
+        bar.classList.remove('hidden');
+        if (!expanded) {
+          const countBadge = cfg.count > 1 ? `<span class="ot-profile-bar-count">${cfg.count}</span>` : '';
+          bar.innerHTML = `<button type="button" data-action="toggleProfileBar" data-arg="${escapeHtml(barId)}" class="ot-profile-bar-toggle" aria-expanded="false">
+            <span class="ot-profile-bar-toggle-left">
+              ${cfg.activeAvatarHtml || ''}
+              <span class="ot-profile-bar-toggle-name">${escapeHtml(cfg.activeName || 'Perfil')}</span>
+              ${countBadge}
+            </span>
+            <span class="ot-profile-bar-toggle-right">
+              <span>Perfiles</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </span>
+          </button>`;
+        } else {
+          bar.innerHTML = (cfg.pillsHtml || '') + `<button type="button" data-action="toggleProfileBar" data-arg="${escapeHtml(barId)}" class="ot-profile-bar-collapse-btn" aria-expanded="true" title="Contraer perfiles" aria-label="Contraer perfiles">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
+          </button>`;
+        }
+      };
 
       window.otRenderProfileGate = function (parentEl, gateId, showGate, cfg) {
         if (!parentEl) return;
@@ -62,9 +104,9 @@
           gate.className = 'bg-[#1e2733] border border-slate-700/60 rounded-2xl p-6 text-center space-y-3 shadow-xl my-2';
           gate.innerHTML = `
             <div class="text-4xl leading-none">${cfg.emoji || '👤'}</div>
-            <h3 class="text-base font-black text-slate-100">${cfg.title || 'Crea tu perfil'}</h3>
-            <p class="text-xs text-slate-300 max-w-xs mx-auto leading-relaxed">${cfg.desc || ''}</p>
-            <button type="button" onclick="${cfg.onclick}" class="mt-1 px-5 py-2.5 rounded-xl ${cfg.btnClass || 'bg-teal-600 hover:bg-teal-500'} text-white text-xs font-black shadow-lg active:scale-95 transition-all">
+            <h3 class="text-base font-black text-slate-100">${typeof escapeHtml === 'function' ? escapeHtml(cfg.title || 'Crea tu perfil') : (cfg.title || 'Crea tu perfil')}</h3>
+            <p class="text-xs text-slate-300 max-w-xs mx-auto leading-relaxed">${typeof escapeHtml === 'function' ? escapeHtml(cfg.desc || '') : (cfg.desc || '')}</p>
+            <button type="button" data-action="runSimpleCall" data-arg="${escapeHtml(cfg.onclick)}" class="mt-1 px-5 py-2.5 rounded-xl ${cfg.btnClass || 'bg-teal-600 hover:bg-teal-500'} text-white text-xs font-black shadow-lg active:scale-95 transition-all">
               ${cfg.btnText || '+ Crear perfil'}
             </button>
           `;
@@ -88,11 +130,11 @@
       };
       function hasCreatedHealthProfile(s) {
         try {
-          if (localStorage.getItem(PATIENTS_KEY)) {
+          if (window.OmniStore.get(PATIENTS_KEY)) {
             const p = s && s.patients && s.patients[0];
             if (s.patients.length > 1 || (p && p.name && p.name !== 'Paciente 1')) return true;
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
         const hasMeds = (typeof medications !== 'undefined' && Array.isArray(medications) && medications.length > 0);
         const hasCtrls = (typeof healthControls !== 'undefined' && Array.isArray(healthControls) && healthControls.length > 0);
         return hasMeds || hasCtrls;
@@ -108,24 +150,53 @@
           desc: 'Registra medicamentos, dosis diarias, controles médicos y estadísticas por persona.',
           btnText: '+ Crear perfil de Salud',
           btnClass: 'bg-sky-600 hover:bg-sky-500',
-          onclick: 'openPatientProfileModal(true)'
+          onclick: 'openMasterProfileModal(false)'
         });
         if (needGate) return;
         const bar = document.getElementById('health-patients-bar');
         const active = s.patients.find(p => p.id === s.activePatientId) || s.patients[0];
+        let hBanner = document.getElementById('health-complete-profile-banner');
+        const needHealthDetails = !!(active && !active.isCloudShared && !String(active.bloodType || '').trim() && !active.healthDetailsDismissed);
+        if (needHealthDetails && bar && bar.parentNode) {
+          if (!hBanner) {
+            hBanner = document.createElement('div');
+            hBanner.id = 'health-complete-profile-banner';
+            bar.parentNode.insertBefore(hBanner, bar.nextSibling);
+          }
+          hBanner.className = 'mb-2.5 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-400/35';
+          hBanner.innerHTML =
+            '<div class="min-w-0">' +
+              '<p class="text-[11px] font-extrabold text-sky-200 leading-tight">Completa tus datos de Salud</p>' +
+              '<p class="text-[11px] text-slate-400 truncate">Agrega grupo sanguíneo u opciones de seguimiento.</p>' +
+            '</div>' +
+            '<div class="flex items-center gap-1.5 shrink-0">' +
+              '<button type="button" data-action="openPatientProfileModal" data-arg="true" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold active:scale-95">Completar</button>' +
+            '</div>';
+          hBanner.classList.remove('hidden');
+        } else if (hBanner) {
+          hBanner.classList.add('hidden');
+        }
         if (bar) {
-          if (s.patients.length <= 1) {
+          if (s.patients.length === 0) {
             bar.innerHTML = '';
             bar.classList.add('hidden');
           } else {
-            bar.classList.remove('hidden');
-            bar.innerHTML = s.patients.map(p => `
-              <button type="button" onclick="selectHealthPatient(${jsArg(p.id)})" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all active:scale-95 ${p.id === active.id ? 'bg-blue-600 text-white shadow' : 'bg-[#1e2733] text-slate-300 border border-slate-700/60'}">
-                ${window.getOmniTaskAvatarHtml ? window.getOmniTaskAvatarHtml(p.avatarId, escapeHtml(p.emoji || '🧑'), 18) : `<span>${escapeHtml(p.emoji || '🧑')}</span>`}<span>${escapeHtml(p.name || 'Paciente')}</span>
+            const hasCloudPatient = s.patients.some(p => p && p.isCloudShared);
+            const pillsHtml = s.patients.map(p => `
+              <button type="button" data-action="selectHealthPatient" data-arg="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all active:scale-95 ${p.id === active.id ? 'bg-blue-600 text-white shadow' : 'bg-[#1e2733] text-slate-300 border border-slate-700/60'}">
+                ${window.getOmniTaskAvatarHtml ? window.getOmniTaskAvatarHtml(p.avatarId, escapeHtml(p.emoji || '🧑'), 18) : `<span>${escapeHtml(p.emoji || '🧑')}</span>`}<span>${escapeHtml(p.name || 'Paciente')}</span>${p.isCloudShared ? `<i class="fa-solid fa-cloud text-[11px] text-sky-200/90 shrink-0" title="Compartido desde la nube" aria-label="Compartido desde la nube"></i>` : ''}
               </button>
-            `).join('') + `
-              <button type="button" onclick="openPatientProfileModal(false)" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-900/80 text-sky-300 border border-sky-500/40 active:scale-95 ml-auto shrink-0">+ Otro paciente</button>
-            `;
+            `).join('');
+            const activeAv = window.getOmniTaskAvatarHtml ? window.getOmniTaskAvatarHtml(active.avatarId, escapeHtml(active.emoji || '🧑'), 18) : `<span>${escapeHtml(active.emoji || '🧑')}</span>`;
+            window.otRenderCollapsibleProfileBar(bar, {
+              activeName: (active.name && active.name !== 'Paciente 1') ? active.name : (active.name || 'Paciente 1'),
+              activeAvatarHtml: activeAv,
+              count: s.patients.length,
+              hideWhenSingle: !hasCloudPatient,
+              defaultExpanded: true,
+              pillsHtml,
+              rerender: window.renderHealthPatientsBar
+            });
           }
         }
         const emojiEl = document.getElementById('health-active-patient-emoji');
@@ -152,10 +223,10 @@
             ? `☁️ ${patLiveRooms.map(r => r.roomName || r.name).join(' · ')}`
             : (isPatPending ? `⏳ ${patRooms.map(r => r.roomName || r.name).join(' · ')} (sin sincronizar)` : '📱 Solo en este celular');
           syncEl.className = isSynced
-            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold px-2 py-0.5 rounded text-[10px]'
+            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold px-2 py-0.5 rounded text-[11px]'
             : (isPatPending
-              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold px-2 py-0.5 rounded text-[10px]'
-              : 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold px-2 py-0.5 rounded text-[10px]');
+              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold px-2 py-0.5 rounded text-[11px]'
+              : 'bg-sky-500/20 text-sky-300 border border-sky-500/40 font-bold px-2 py-0.5 rounded text-[11px]');
         }
         const liveBtn = document.getElementById('health-live-sync-btn');
         if (liveBtn) liveBtn.classList.toggle('hidden', !isSynced);
@@ -183,7 +254,7 @@
           setT('health-stat-meds', String(pMeds));
           setT('health-stat-doses', String(pDoses));
           setT('health-stat-blood', active.bloodType ? String(active.bloodType) : '—');
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
       };
 
       window.openPatientProfileModal = function (isEdit) {
@@ -204,7 +275,7 @@
         const avEl = document.getElementById('health-patient-avatar-id');
         if (avEl) avEl.value = active ? (active.avatarId || 'emoji') : 'emoji';
         const showCalEl = document.getElementById('health-patient-show-cal');
-        if (showCalEl) showCalEl.checked = active ? (active.showInCalendar !== false) : true;
+        if (showCalEl) showCalEl.checked = active ? (typeof window.isEntityShownInLocalCalendar === 'function' ? window.isEntityShownInLocalCalendar('patient', active.id, active.showInCalendar) : active.showInCalendar !== false) : true;
         const cc = (active && active.cycleConfig) || {};
         const cycEnEl = document.getElementById('hp-cycle-enabled');
         const cycOptsEl = document.getElementById('hp-cycle-opts');
@@ -258,15 +329,20 @@
         };
         const s = loadPatientsStore();
         const editId = document.getElementById('health-patient-edit-id').value;
+        let targetPatId = editId;
         if (editId) {
           const p = s.patients.find(x => x.id === editId);
-          if (p) { p.name = name; p.emoji = emoji; p.bloodType = bloodType; p.avatarId = avatarId; p.showInCalendar = showInCalendar; p.cycleConfig = cycleConfig; p.updatedAt = Date.now(); }
+          if (p) { p.name = name; p.emoji = emoji; p.bloodType = bloodType; p.avatarId = avatarId; p.showInCalendar = true; p.cycleConfig = cycleConfig; p.updatedAt = Date.now(); }
         } else {
           const nid = 'pat_' + Date.now();
-          s.patients.push({ id: nid, name, emoji, bloodType, avatarId, showInCalendar, cycleConfig, cloudSyncEnabled: false, syncRoomCode: '', updatedAt: Date.now() });
+          targetPatId = nid;
+          s.patients.push({ id: nid, name, emoji, bloodType, avatarId, showInCalendar: true, cycleConfig, cloudSyncEnabled: false, syncRoomCode: '', updatedAt: Date.now() });
           s.activePatientId = nid;
         }
-        if (typeof renderCalendar === 'function') { try { renderCalendar(); } catch (_) {} }
+        if (typeof window.setEntityShownInLocalCalendar === 'function') {
+          window.setEntityShownInLocalCalendar('patient', targetPatId, showInCalendar);
+        }
+        if (typeof renderCalendar === 'function') { try { renderCalendar(); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); } }
         savePatientsStore(s);
         window.closePatientProfileModal();
         if (typeof renderMedsView === 'function') renderMedsView();
@@ -282,7 +358,7 @@
           s.deletedIds[active.id] = Date.now();
           s.patients = s.patients.filter(p => p.id !== active.id);
           if (s.patients.length === 0) {
-            try { localStorage.removeItem(PATIENTS_KEY); } catch (_) {}
+            try { window.OmniStore.remove(PATIENTS_KEY); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
           } else {
             s.activePatientId = s.patients[0].id;
             savePatientsStore(s);
@@ -296,7 +372,7 @@
               healthControls = healthControls.filter(c => ((c && c.patientId) || 'pat_1') !== active.id);
               if (typeof persistHealthControls === 'function') persistHealthControls();
             }
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
           if (typeof renderMedsView === 'function') renderMedsView();
           if (typeof refreshPrimaryCalendarMarkers === 'function') refreshPrimaryCalendarMarkers();
           if (typeof window.triggerFamilyRoomSync === 'function') window.triggerFamilyRoomSync();
@@ -313,13 +389,13 @@
       window.buildFamilyExtrasForCloud = function () {
         const extras = {};
         try {
-          const allPets = JSON.parse(localStorage.getItem(PETS_KEY) || '[]');
-          const delPets = JSON.parse(localStorage.getItem(PETS_DEL_KEY) || '{}');
+          const allPets = JSON.parse(window.OmniStore.get(PETS_KEY) || '[]');
+          const delPets = JSON.parse(window.OmniStore.get(PETS_DEL_KEY) || '{}');
           extras.familyPets = {
             pets: allPets.filter(p => p && p.cloudSyncEnabled === true),
             deletedIds: delPets
           };
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
         try {
           const ps = loadPatientsStore();
           const syncedPats = ps.patients.filter(p => p && p.cloudSyncEnabled === true);
@@ -330,7 +406,7 @@
             medications: (Array.isArray(medications) ? medications : []).filter(m => syncedIds.has((m && m.patientId) || 'pat_1')),
             healthControls: (Array.isArray(healthControls) ? healthControls : []).filter(c => syncedIds.has((c && c.patientId) || 'pat_1'))
           };
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
         return extras;
       };
 
@@ -339,11 +415,11 @@
         try {
           if (remotePayload && remotePayload.familyPets) {
             const fp = remotePayload.familyPets;
-            const localDel = JSON.parse(localStorage.getItem(PETS_DEL_KEY) || '{}');
+            const localDel = JSON.parse(window.OmniStore.get(PETS_DEL_KEY) || '{}');
             const mergedDel = Object.assign({}, localDel, fp.deletedIds || {});
-            localStorage.setItem(PETS_DEL_KEY, JSON.stringify(mergedDel));
+            window.OmniStore.set(PETS_DEL_KEY, JSON.stringify(mergedDel));
 
-            const localPets = JSON.parse(localStorage.getItem(PETS_KEY) || '[]');
+            const localPets = JSON.parse(window.OmniStore.get(PETS_KEY) || '[]');
             const petMap = new Map();
             localPets.forEach(p => { if (p && p.id && !mergedDel[p.id]) petMap.set(p.id, p); });
             (Array.isArray(fp.pets) ? fp.pets : []).forEach(rp => {
@@ -354,10 +430,10 @@
                 petMap.set(rp.id, Object.assign({}, rp, { cloudSyncEnabled: true }));
               }
             });
-            localStorage.setItem(PETS_KEY, JSON.stringify(Array.from(petMap.values())));
+            window.OmniStore.set(PETS_KEY, JSON.stringify(Array.from(petMap.values())));
             if (typeof window.renderPetsView === 'function') window.renderPetsView();
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
 
         // 2. Merge synced Patients + their meds/controls
         try {
@@ -406,7 +482,7 @@
             }
             if (typeof renderMedsView === 'function') renderMedsView();
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
       };
 
       document.addEventListener('keydown', (e) => {

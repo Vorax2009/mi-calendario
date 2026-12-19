@@ -9,7 +9,7 @@
             dlg.style.paddingBottom = kbH > 60 ? (kbH + 16) + 'px' : '';
           }
         }
-        try { el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); } catch (_) {}
+        try { el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('17-native-motion.js', _err); }
       };
       document.addEventListener('focusin', function (e) {
         const t = e.target;

@@ -174,7 +174,7 @@
             if (typeof switchView === 'function') switchView('month');
             return true;
           }
-        } catch (e) {}
+        } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('03-baby-sync.js', e); }
         return false;
       };
 
@@ -186,45 +186,45 @@
               const bpFinModal = document.getElementById('bills-profile-modal');
               if (bpFinModal && !bpFinModal.classList.contains('hidden')) {
                 if (typeof window.closeBillProfileModal === 'function') window.closeBillProfileModal();
-                try { window.history.pushState({ appRoot: true }, ''); } catch (e) {}
+                try { window.history.pushState({ appRoot: true }, ''); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('03-baby-sync.js', e); }
                 return;
               }
               const spModal = document.getElementById('turns-profile-modal');
               if (spModal && !spModal.classList.contains('hidden')) {
                 if (typeof window.closeShiftProfileModal === 'function') window.closeShiftProfileModal();
-                try { window.history.pushState({ appRoot: true }, ''); } catch (e) {}
+                try { window.history.pushState({ appRoot: true }, ''); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('03-baby-sync.js', e); }
                 return;
               }
               const scModal = document.getElementById('ot-sync-center-modal');
               if (scModal && !scModal.classList.contains('hidden')) {
                 if (typeof window.closeOmniTaskSyncCenter === 'function') window.closeOmniTaskSyncCenter();
-                try { window.history.pushState({ appRoot: true }, ''); } catch (e) {}
+                try { window.history.pushState({ appRoot: true }, ''); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('03-baby-sync.js', e); }
                 return;
               }
               const bpModal = document.getElementById('baby-profile-modal');
               if (bpModal && !bpModal.classList.contains('hidden')) {
                 if (typeof window.closeBabyProfileModal === 'function') window.closeBabyProfileModal();
-                try { window.history.pushState({ appRoot: true }, ''); } catch (e) {}
+                try { window.history.pushState({ appRoot: true }, ''); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('03-baby-sync.js', e); }
                 return;
               }
               const patModal = document.getElementById('health-patient-modal');
               if (patModal && !patModal.classList.contains('hidden')) {
                 if (typeof window.closePatientProfileModal === 'function') window.closePatientProfileModal();
-                try { window.history.pushState({ appRoot: true }, ''); } catch (e) {}
+                try { window.history.pushState({ appRoot: true }, ''); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('03-baby-sync.js', e); }
                 return;
               }
               const wsModal = document.getElementById('ot-weekly-summary-modal');
               if (wsModal && !wsModal.classList.contains('hidden')) {
                 if (typeof window.closeWeeklySummaryModal === 'function') window.closeWeeklySummaryModal();
-                try { window.history.pushState({ appRoot: true }, ''); } catch (e) {}
+                try { window.history.pushState({ appRoot: true }, ''); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('03-baby-sync.js', e); }
                 return;
               }
               if (window.handleOmniTaskBackButton()) {
-                try { window.history.pushState({ appRoot: true }, ''); } catch (e) {}
+                try { window.history.pushState({ appRoot: true }, ''); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('03-baby-sync.js', e); }
               }
             });
           }
-        } catch (e) {}
+        } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('03-baby-sync.js', e); }
       }
 
       function init() {

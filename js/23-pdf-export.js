@@ -663,11 +663,14 @@
       }
     }
 
-    function openPdfExportModal() {
+    async function openPdfExportModal() {
       if (typeof canUseFeature === 'function' && !canUseFeature('pdf')) {
         if (typeof closeSettingsModal === 'function') closeSettingsModal();
         openPremiumPaywall('pdf');
         return;
+      }
+      if (typeof window.otEnsureModal === 'function' && window.otModalLoaders && window.otModalLoaders['pdf-export-modal']) {
+        await window.otEnsureModal('pdf-export-modal', window.otModalLoaders['pdf-export-modal']);
       }
       const m = document.getElementById('pdf-export-modal');
       if (!m) {
@@ -975,3 +978,5 @@
       }
     }
 
+
+window.exportBabyMedicalPDF = exportBabyMedicalPDF;

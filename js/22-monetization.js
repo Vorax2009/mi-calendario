@@ -2,76 +2,116 @@
     // ----- Plan Premium: Modelo C Híbrido (7 días + Videos 12h/48h + Pago Único $3.990) -----
     function isMonetizationEnforced() {
       if (PREMIUM_ENFORCED) return true;
-      try { return localStorage.getItem(MONETIZATION_TEST_MODE_KEY) === '1'; } catch (_) { return false; }
+      try { return window.OmniStore.get(MONETIZATION_TEST_MODE_KEY) === '1'; } catch (_) { return false; }
     }
 
     function isLifetimePremium() {
-      try { return localStorage.getItem(PREMIUM_STORAGE_KEY) === '1'; } catch (_) { return false; }
+      try { return window.OmniStore.get(PREMIUM_STORAGE_KEY) === '1'; } catch (_) { return false; }
     }
 
     function getTrialStartMs() {
       const now = Date.now();
       let localTs = 0;
-      try { localTs = parseInt(localStorage.getItem(TRIAL_START_STORAGE_KEY) || '0', 10) || 0; } catch (_) {}
+      try { localTs = parseInt(window.OmniStore.get(TRIAL_START_STORAGE_KEY) || '0', 10) || 0; } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       try {
-        if (!PREMIUM_ENFORCED && localStorage.getItem(MONETIZATION_TEST_MODE_KEY) === '1' && localStorage.getItem('omnitask_trial_sim_override_v1') === '1' && localTs > 1700000000000) {
+        if (!PREMIUM_ENFORCED && window.OmniStore.get(MONETIZATION_TEST_MODE_KEY) === '1' && window.OmniStore.get('omnitask_trial_sim_override_v1') === '1' && localTs > 1700000000000) {
           return localTs;
         }
-      } catch (_) {}
+      } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       let nativeTs = 0;
       try {
         if (window.OmniTaskNative && typeof window.OmniTaskNative.getOrInitTrialStart === 'function') {
           nativeTs = Number(window.OmniTaskNative.getOrInitTrialStart()) || 0;
         }
-      } catch (_) {}
+      } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       const candidates = [localTs, nativeTs].filter(t => t > 1700000000000 && t <= now + 86400000);
       const best = candidates.length ? Math.min(...candidates) : now;
-      try { localStorage.setItem(TRIAL_START_STORAGE_KEY, String(best)); } catch (_) {}
+      try { window.OmniStore.set(TRIAL_START_STORAGE_KEY, String(best)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       try {
         if (window.OmniTaskNative && typeof window.OmniTaskNative.syncTrialStart === 'function') {
           window.OmniTaskNative.syncTrialStart(best);
         }
-      } catch (_) {}
+      } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       return best;
     }
 
+    const TRIAL_VERIFIED_STORAGE_KEY = 'omnitask_trial_verified_v1';
+    const TRIAL_SERVER_OFFSET_KEY = 'omnitask_trial_srv_offset_v1';
+    let _otTrialServerOffsetMs = 0;
+    try { _otTrialServerOffsetMs = parseInt(window.OmniStore.get(TRIAL_SERVER_OFFSET_KEY) || '0', 10) || 0; } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+
+    function getNativeDeviceTrialHash() {
+      try {
+        if (window.OmniTaskNative && typeof window.OmniTaskNative.getDeviceTrialHash === 'function') {
+          const h = String(window.OmniTaskNative.getDeviceTrialHash() || '').trim();
+          return h.length >= 16 ? h : '';
+        }
+      } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+      return '';
+    }
+
+    function isTrialVerified() {
+      if (!getNativeDeviceTrialHash()) return true;
+      try { return window.OmniStore.get(TRIAL_VERIFIED_STORAGE_KEY) === '1'; } catch (_) { return false; }
+    }
+
+    function getTrialNowMs() {
+      return Date.now() + (Number.isFinite(_otTrialServerOffsetMs) ? _otTrialServerOffsetMs : 0);
+    }
+
     function getTrialRemainingMs() {
+      if (PREMIUM_ENFORCED && getNativeDeviceTrialHash() && !isTrialVerified()) {
+        return 0;
+      }
       const start = getTrialStartMs();
-      return Math.max(0, (start + TRIAL_MS) - Date.now());
+      return Math.max(0, (start + TRIAL_MS) - getTrialNowMs());
     }
 
     function getVideoUnlockUntilMs() {
       let localTs = 0;
-      try { localTs = parseInt(localStorage.getItem(VIDEO_UNLOCK_STORAGE_KEY) || '0', 10) || 0; } catch (_) {}
+      try { localTs = parseInt(window.OmniStore.get(VIDEO_UNLOCK_STORAGE_KEY) || '0', 10) || 0; } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       let nativeTs = 0;
       try {
         if (window.OmniTaskNative && typeof window.OmniTaskNative.getVideoUnlockUntil === 'function') {
           nativeTs = Number(window.OmniTaskNative.getVideoUnlockUntil()) || 0;
         }
-      } catch (_) {}
+      } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       const best = Math.max(localTs, nativeTs);
       if (best > localTs) {
-        try { localStorage.setItem(VIDEO_UNLOCK_STORAGE_KEY, String(best)); } catch (_) {}
+        try { window.OmniStore.set(VIDEO_UNLOCK_STORAGE_KEY, String(best)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       }
       return best;
     }
 
     function saveVideoUnlockUntilMs(ts) {
       const val = Math.max(0, Math.floor(Number(ts) || 0));
-      try { localStorage.setItem(VIDEO_UNLOCK_STORAGE_KEY, String(val)); } catch (_) {}
+      try { window.OmniStore.set(VIDEO_UNLOCK_STORAGE_KEY, String(val)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       try {
         if (window.OmniTaskNative && typeof window.OmniTaskNative.saveVideoUnlockUntil === 'function') {
           window.OmniTaskNative.saveVideoUnlockUntil(val);
         }
-      } catch (_) {}
+      } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
     }
 
     function getVideoUnlockRemainingMs() {
       return Math.max(0, getVideoUnlockUntilMs() - Date.now());
     }
 
+    function isRewardedVideosPaused() {
+      if (typeof window !== 'undefined' && typeof window._otRemoteRewardedPaused === 'boolean') {
+        return window._otRemoteRewardedPaused;
+      }
+      try {
+        const rem = window.OmniStore.get('omnitask_remote_videos_paused_v1');
+        if (rem === '1') return true;
+        if (rem === '0') return false;
+      } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+      return typeof REWARDED_VIDEOS_PAUSED !== 'undefined' && !!REWARDED_VIDEOS_PAUSED;
+    }
+
     function isPremium() {
       if (!isMonetizationEnforced()) return true;
+      if (isRewardedVideosPaused()) return true;
       if (isLifetimePremium()) return true;
       if (getTrialRemainingMs() > 0) return true;
       if (getVideoUnlockRemainingMs() > 0) return true;
@@ -114,46 +154,131 @@
     }
 
     function setPremium(value) {
-      try { localStorage.setItem(PREMIUM_STORAGE_KEY, value ? '1' : '0'); } catch (error) {
+      try { window.OmniStore.set(PREMIUM_STORAGE_KEY, value ? '1' : '0'); } catch (error) {
         console.warn('No se pudo guardar el plan.', error);
       }
       applyPlanLocks();
       if (!canUseView(activeView)) switchView('month');
-      try { if (typeof syncHolidayUIControls === 'function') syncHolidayUIControls(); renderAll(); } catch (error) {}
+      try { if (typeof syncHolidayUIControls === 'function') syncHolidayUIControls(); renderAll(); } catch (error) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', error); }
     }
 
-    // Candado anti-reinicio de los 7 días: sincroniza fecha original con hash SHA-256 anónimo en Firebase
-    async function syncAntiReinstallTrialLock() {
-      try {
-        const localStart = getTrialStartMs();
-        let deviceHash = '';
-        if (window.OmniTaskNative && typeof window.OmniTaskNative.getDeviceTrialHash === 'function') {
-          deviceHash = String(window.OmniTaskNative.getDeviceTrialHash() || '').trim();
-        }
-        if (!deviceHash || deviceHash.length < 16) return;
-        const rawTrialUrl = `${OMNITASK_TRIAL_FIREBASE_URL}/trial_devices/${encodeURIComponent(deviceHash)}.json`;
-        const url = typeof window.otFirebaseAuthedUrl === 'function' ? await window.otFirebaseAuthedUrl(rawTrialUrl) : rawTrialUrl;
-        const resp = await fetch(url, { method: 'GET' });
-        if (!resp.ok) return;
-        const remote = await resp.json();
-        const remoteTs = remote && typeof remote.firstSeenMs === 'number' ? remote.firstSeenMs : 0;
-        if (remoteTs > 1700000000000 && remoteTs < localStart) {
-          try { localStorage.setItem(TRIAL_START_STORAGE_KEY, String(remoteTs)); } catch (_) {}
-          try {
-            if (window.OmniTaskNative && typeof window.OmniTaskNative.syncTrialStart === 'function') {
-              window.OmniTaskNative.syncTrialStart(remoteTs);
+    // Candado anti-reinicio fail-closed de la prueba gratis (ANDROID_ID SHA-256 + hora del servidor en Firebase)
+    let _otTrialLockSynced = false;
+    let _otTrialLockInFlight = false;
+    let _otTrialLockAttempts = 0;
+    let _otTrialListenersBound = false;
+
+    function updateWelcomeTrialNoteUI() {
+      const noteEl = document.getElementById('welcome-onboarding-trial-note');
+      if (!noteEl) return;
+      if (!isMonetizationEnforced()) {
+        noteEl.textContent = '🎁 Tienes todos los módulos activos para probar la app a tu ritmo. Tus datos se guardan directo en tu teléfono.';
+        return;
+      }
+      if (getNativeDeviceTrialHash() && !isTrialVerified()) {
+        noteEl.textContent = '⏳ Verificando el estado de tu prueba de 24 horas en este dispositivo...';
+        return;
+      }
+      if (getTrialRemainingMs() > 0) {
+        noteEl.textContent = '🎁 Acaban de comenzar tus 24 horas de prueba gratis con todos los módulos desbloqueados y sin anuncios.';
+      } else {
+        noteEl.textContent = 'ℹ️ Tu prueba gratuita de 24 horas ya fue utilizada en este dispositivo.';
+      }
+    }
+
+    function scheduleTrialLockRetry() {
+      if (_otTrialLockSynced) return;
+      if (!_otTrialListenersBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        _otTrialListenersBound = true;
+        window.addEventListener('online', function () {
+          if (!_otTrialLockSynced) syncAntiReinstallTrialLock(true);
+        });
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible' && !_otTrialLockSynced) {
+              syncAntiReinstallTrialLock(true);
             }
-          } catch (_) {}
-          applyPlanLocks();
-        } else if (!remoteTs) {
-          await fetch(url, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ firstSeenMs: localStart, v: OMNITASK_APP_VERSION })
           });
         }
+      }
+      const delays = [2000, 5000, 12000, 25000, 45000];
+      if (_otTrialLockAttempts < delays.length) {
+        const delayMs = delays[_otTrialLockAttempts];
+        setTimeout(function () {
+          if (!_otTrialLockSynced) syncAntiReinstallTrialLock(true);
+        }, delayMs);
+      }
+    }
+
+    async function syncAntiReinstallTrialLock(isRetry) {
+      if (_otTrialLockSynced || _otTrialLockInFlight) return;
+      _otTrialLockInFlight = true;
+      if (isRetry) _otTrialLockAttempts++;
+      try {
+        const deviceHash = getNativeDeviceTrialHash();
+        if (!deviceHash) {
+          window._otTrialLockLastStatus = 'no_device_hash';
+          scheduleTrialLockRetry();
+          return;
+        }
+        const rawTrialUrl = `${OMNITASK_TRIAL_FIREBASE_URL}/trial_devices/${encodeURIComponent(deviceHash)}.json`;
+        const url = typeof window.otFirebaseAuthedUrl === 'function' ? await window.otFirebaseAuthedUrl(rawTrialUrl) : rawTrialUrl;
+        if (!url.includes('auth=')) {
+          window._otTrialLockLastStatus = 'no_auth:' + (window._otLastAuthError || '');
+          scheduleTrialLockRetry();
+          return;
+        }
+        const resp = await (window.otFetchWithTimeout || fetch)(url, { method: 'GET', cache: 'no-store' });
+        if (!resp.ok) {
+          scheduleTrialLockRetry();
+          return;
+        }
+        try {
+          const srvDate = resp.headers && typeof resp.headers.get === 'function' ? resp.headers.get('Date') : '';
+          if (srvDate) {
+            const srvMs = Date.parse(srvDate);
+            if (Number.isFinite(srvMs) && srvMs > 1700000000000) {
+              _otTrialServerOffsetMs = srvMs - Date.now();
+              window.OmniStore.set(TRIAL_SERVER_OFFSET_KEY, String(_otTrialServerOffsetMs));
+            }
+          }
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+        const remote = await resp.json();
+        const remoteTs = remote && typeof remote.firstSeenMs === 'number' ? remote.firstSeenMs : 0;
+        const localStart = getTrialStartMs();
+        let authoritativeTs = remoteTs;
+        if (remoteTs > 1700000000000) {
+          authoritativeTs = (localStart > 1700000000000 && localStart < remoteTs) ? localStart : remoteTs;
+        } else {
+          const serverNow = getTrialNowMs();
+          authoritativeTs = (localStart > 1700000000000 && localStart < serverNow) ? localStart : serverNow;
+          const putResp = await (window.otFetchWithTimeout || fetch)(url, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ firstSeenMs: authoritativeTs, v: (typeof window.OMNITASK_APP_VERSION === 'string' && window.OMNITASK_APP_VERSION) ? window.OMNITASK_APP_VERSION : '1.4.3' })
+          });
+          if (!putResp.ok) {
+            scheduleTrialLockRetry();
+            return;
+          }
+        }
+        try { window.OmniStore.set(TRIAL_START_STORAGE_KEY, String(authoritativeTs)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+        try { window.OmniStore.set(TRIAL_VERIFIED_STORAGE_KEY, '1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+        try {
+          if (window.OmniTaskNative && typeof window.OmniTaskNative.syncTrialStart === 'function') {
+            window.OmniTaskNative.syncTrialStart(authoritativeTs);
+          }
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+        _otTrialLockSynced = true;
+        window._otTrialLockLastStatus = 'synced_ok';
+        applyPlanLocks();
+        if (typeof updatePlanStatusUI === 'function') updatePlanStatusUI();
+        updateWelcomeTrialNoteUI();
       } catch (_) {
-        // Sin conexión o Firebase no disponible: mantiene el valor local y SharedPreferences
+        // Sin conexión o Firebase no disponible: reintenta al recuperar red o volver a primer plano
+        scheduleTrialLockRetry();
+      } finally {
+        _otTrialLockInFlight = false;
       }
     }
 
@@ -175,16 +300,19 @@
         } else {
           pill.classList.remove('hidden');
           pill.classList.add('flex');
-          if (videoMs > 0) {
+          if (isRewardedVideosPaused()) {
+            pillText.textContent = '⭐ Hazte Pro';
+            pill.className = 'flex whitespace-nowrap shrink-0 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-2 py-1 rounded-md font-extrabold text-[11px] transition-all items-center gap-1 active:scale-95';
+          } else if (videoMs > 0) {
             pillText.textContent = `🎬 ${formatRemainingHours(videoMs)}/${VIDEO_MAX_CAP_HOURS}h · +2h`;
-            pill.className = 'flex bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 px-2 py-1 rounded-md font-extrabold text-[10px] transition-all items-center gap-1 active:scale-95';
+            pill.className = 'flex whitespace-nowrap shrink-0 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 px-2 py-1 rounded-md font-extrabold text-[11px] transition-all items-center gap-1 active:scale-95';
           } else if (trialMs > 0) {
             const hrsLeft = Math.max(1, Math.ceil(trialMs / 3600000));
             pillText.textContent = `🎁 ${hrsLeft}h gratis`;
-            pill.className = 'flex bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 px-2 py-1 rounded-md font-extrabold text-[10px] transition-all items-center gap-1 active:scale-95';
+            pill.className = 'flex whitespace-nowrap shrink-0 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 px-2 py-1 rounded-md font-extrabold text-[11px] transition-all items-center gap-1 active:scale-95';
           } else {
             pillText.textContent = '🔒 Plan Gratis';
-            pill.className = 'flex bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-2 py-1 rounded-md font-extrabold text-[10px] transition-all items-center gap-1 active:scale-95';
+            pill.className = 'flex whitespace-nowrap shrink-0 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 px-2 py-1 rounded-md font-extrabold text-[11px] transition-all items-center gap-1 active:scale-95';
           }
         }
       }
@@ -193,7 +321,7 @@
       const day6Banner = document.getElementById('trial-day6-banner');
       if (day6Banner) {
         let dismissed = false;
-        try { dismissed = localStorage.getItem('omnitask_day6_banner_dismissed') === '1'; } catch (_) {}
+        try { dismissed = window.OmniStore.get('omnitask_day6_banner_dismissed') === '1'; } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
         const showDay6 = enforced && !lifetime && trialMs > 0 && trialMs <= (12 * 3600000) && !dismissed;
         day6Banner.classList.toggle('hidden', !showDay6);
         day6Banner.classList.toggle('flex', showDay6);
@@ -202,7 +330,7 @@
       // 1C. Barra visible de horas por video (0 - 12h) al desbloquear con video
       const vidBanner = document.getElementById('video-unlock-banner');
       if (vidBanner) {
-        const showVidBanner = enforced && !lifetime && videoMs > 0;
+        const showVidBanner = enforced && !lifetime && !isRewardedVideosPaused() && videoMs > 0;
         vidBanner.classList.toggle('hidden', !showVidBanner);
         vidBanner.classList.toggle('flex', showVidBanner);
         if (showVidBanner) {
@@ -216,8 +344,8 @@
             vbBtn.disabled = atCap;
             vbBtn.textContent = atCap ? '✅ Tope 12h' : '+2h Video';
             vbBtn.className = atCap
-              ? 'px-2.5 py-1 rounded-lg bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-black text-[10px] shrink-0'
-              : 'px-2.5 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-[10px] shrink-0 active:scale-95';
+              ? 'px-2.5 py-1 rounded-lg bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-black text-[11px] shrink-0'
+              : 'px-2.5 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-[11px] shrink-0 active:scale-95';
           }
         }
       }
@@ -233,18 +361,32 @@
       if (badge && desc) {
         if (!enforced) {
           badge.textContent = '🎁 Acceso Libre';
-          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
           desc.textContent = 'Todas las funciones están desbloqueadas sin necesidad de ver videos.';
           if (barWrap) barWrap.classList.add('hidden');
           if (buyBtn) buyBtn.classList.add('hidden');
           if (vidBtn) vidBtn.classList.add('hidden');
         } else if (lifetime) {
           badge.textContent = '⭐ Premium Vitalicio';
-          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40';
+          badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40';
           desc.textContent = 'Tienes OmniTask Premium de por vida, sin anuncios y con todos los módulos activos.';
           if (barWrap) barWrap.classList.add('hidden');
           if (buyBtn) buyBtn.classList.add('hidden');
           if (vidBtn) vidBtn.classList.add('hidden');
+        } else if (isRewardedVideosPaused()) {
+          if (buyBtn) buyBtn.classList.remove('hidden');
+          if (vidBtn) vidBtn.classList.add('hidden');
+          if (barWrap) barWrap.classList.add('hidden');
+          if (trialMs > 0) {
+            const hrsLeft = Math.max(1, Math.ceil(trialMs / 3600000));
+            badge.textContent = `🎁 Prueba: ${hrsLeft}h`;
+            badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+            desc.textContent = `Te quedan ${hrsLeft} hora(s) de prueba completa (incluye PDF, múltiples perfiles y temas). Turnos, Salud, Bebé, Finanzas, Mascotas y Fitness siguen libres sin videos.`;
+          } else {
+            badge.textContent = '🎬 Módulos Libres';
+            badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+            desc.textContent = `Turnos, Salud, Bebé, Finanzas, Mascotas y Fitness están libres sin necesidad de videos. Compra OmniTask Premium (${PREMIUM_PRICE_LABEL} pago único) para Reportes PDF, perfiles ilimitados y todos los temas.`;
+          }
         } else {
           if (buyBtn) buyBtn.classList.remove('hidden');
           if (vidBtn) {
@@ -261,16 +403,16 @@
 
           if (videoMs > 0) {
             badge.textContent = `⏱️ ${formatRemainingHours(videoMs)} activos`;
-            badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+            badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
             desc.textContent = 'Acceso completo desbloqueado por videos. Puedes acumular hasta 12 horas o pasar a Premium vitalicio.';
           } else if (trialMs > 0) {
             const hrsLeft = Math.max(1, Math.ceil(trialMs / 3600000));
             badge.textContent = `🎁 Prueba: ${hrsLeft}h`;
-            badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+            badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
             desc.textContent = `Te quedan ${hrsLeft} hora(s) de prueba gratis con todo desbloqueado. Luego puedes seguir viendo videos (+2h) o pagar ${PREMIUM_PRICE_LABEL} una sola vez.`;
           } else {
             badge.textContent = '🔒 Plan Gratis';
-            badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+            badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40';
             desc.textContent = `Tu prueba de 24 horas finalizó. Calendario y Eventos y Notas siguen gratis siempre; desbloquea todo con 1 video (+2h) o pago único de ${PREMIUM_PRICE_LABEL}.`;
           }
         }
@@ -284,6 +426,7 @@
         const dLeft = (trialMs / 86400000).toFixed(1);
         dbg.textContent = `Modo: ${enforced ? 'ACTIVO' : 'OFF'} | Premium: ${lifetime ? 'SÍ' : 'NO'} | Prueba: ${dLeft}d | Video: ${formatRemainingHours(videoMs)}`;
       }
+      if (typeof window.applyOmniTaskI18n === 'function') window.applyOmniTaskI18n();
     }
 
     function applyPlanLocks() {
@@ -295,7 +438,7 @@
         if (old) old.remove();
         if (locked) {
           const badge = document.createElement('span');
-          badge.className = 'plan-lock-badge absolute top-1 right-1 text-[9px] leading-none text-amber-300';
+          badge.className = 'plan-lock-badge absolute top-1 right-1 text-[11px] leading-none text-amber-300';
           badge.setAttribute('aria-hidden', 'true');
           badge.textContent = '🔒';
           btn.appendChild(badge);
@@ -310,7 +453,7 @@
         if (old) old.remove();
         if (!canUseFeature(feature)) {
           const lock = document.createElement('span');
-          lock.className = 'plan-feature-lock ml-1 text-[10px] leading-none text-amber-300';
+          lock.className = 'plan-feature-lock ml-1 text-[11px] leading-none text-amber-300';
           lock.setAttribute('aria-hidden', 'true');
           lock.textContent = '🔒';
           el.appendChild(lock);
@@ -409,7 +552,7 @@
     }
 
     function openPremiumPaywall(view) {
-      try { if (window.OmniTaskNative && typeof window.OmniTaskNative.logAnalyticsEvent === 'function') window.OmniTaskNative.logAnalyticsEvent('paywall_opened', String(view || 'pro')); } catch (_) {}
+      if (typeof window.otTrackEvent === 'function') window.otTrackEvent('paywall_opened', { trigger_module: String(view || 'pro') });
       const modal = document.getElementById('premiumPaywallModal');
       if (!modal) return;
       const name = PREMIUM_VIEW_NAMES[view] || PREMIUM_FEATURES[view] || 'OmniTask Premium';
@@ -427,9 +570,10 @@
           : `Desbloquea ${name}`;
       }
       const isPaidOnly = PAID_ONLY_FEATURES.includes(view);
+      const hideVideoOption = isPaidOnly || isRewardedVideosPaused();
       const vidBox = document.getElementById('paywall-video-progress-box');
-      if (vidBox) vidBox.classList.toggle('hidden', isPaidOnly);
-      if (vidBtn) vidBtn.classList.toggle('hidden', isPaidOnly);
+      if (vidBox) vidBox.classList.toggle('hidden', hideVideoOption);
+      if (vidBtn) vidBtn.classList.toggle('hidden', hideVideoOption);
       if (desc) {
         if (view === 'pdf') {
           desc.innerHTML = `Los <strong>Reportes PDF con gráficos</strong> son exclusivos del <strong>Pago Único (${PREMIUM_PRICE_LABEL})</strong> (también disponibles en tu prueba de 24 horas). Incluye perfiles ilimitados, Sync en la Nube y cero anuncios para siempre.`;
@@ -442,6 +586,8 @@
           desc.innerHTML = `Con videos puedes gestionar <strong>1 perfil</strong>. Para agregar <strong>${itemLbl} ilimitados</strong> (además de Reportes PDF, Sync en la Nube y cero anuncios) desbloquea el <strong>Pago Único (${PREMIUM_PRICE_LABEL})</strong>.`;
         } else if (view === 'tabs') {
           desc.innerHTML = `Ocultar o mostrar pestañas es parte de <strong>OmniTask Premium</strong>. Desbloquéalo temporalmente con 1 video (+2h) o para siempre con el pago único (${PREMIUM_PRICE_LABEL}).`;
+        } else if (isRewardedVideosPaused()) {
+          desc.innerHTML = `Turnos, Salud, Bebé, Finanzas, Mascotas y Fitness están libres sin necesidad de videos. Con <strong>Pago Único (${PREMIUM_PRICE_LABEL})</strong> desbloqueas <strong>Reportes PDF</strong>, perfiles ilimitados, <strong>Sync en la Nube</strong> y todos los temas para siempre.`;
         } else {
           desc.innerHTML = `Con <strong>1 video (+2h)</strong> accedes a Turnos, Finanzas, Salud y hasta <strong>1 vehículo, 1 mascota y 1 bebé</strong>. Con <strong>Pago Único (${PREMIUM_PRICE_LABEL})</strong> tienes perfiles ilimitados, <strong>Reportes PDF</strong>, <strong>Sync en la Nube</strong> y cero videos para siempre.`;
         }
@@ -473,6 +619,7 @@
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      if (typeof window.applyOmniTaskI18n === 'function') window.applyOmniTaskI18n();
       const closeBtn = document.getElementById('premiumPaywallCloseBtn');
       if (closeBtn) closeBtn.focus();
     }
@@ -549,7 +696,7 @@
       const p = String(priceStr || '').trim();
       if (!p) return;
       PREMIUM_PRICE_LABEL = p;
-      try { localStorage.setItem('omnitask_play_price_v1', p); } catch (_) {}
+      try { window.OmniStore.set('omnitask_play_price_v1', p); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       try {
         document.querySelectorAll('#settings-buy-premium-btn, #paywall-buy-btn, #trial-day6-banner').forEach(el => {
           if (el.innerHTML && el.innerHTML.includes('$4.990')) {
@@ -557,9 +704,10 @@
           }
         });
         if (typeof updatePlanStatusUI === 'function') updatePlanStatusUI();
-      } catch (_) {}
+      } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
     };
 
+    let _otBillingUserActionAt = 0;
     window.onOmniTaskBillingResult = function(result) {
       if (!result || typeof result !== 'object') return;
       if (result.ok && result.isPremium) {
@@ -578,13 +726,18 @@
       } else if (result.cancelled) {
         showToast('Compra cancelada', 'No se realizó ningún cobro.', 'fa-circle-info', 'text-slate-300');
       } else {
-        showToast('Google Play Billing', result.error || 'No se pudo completar la compra. Verifica que el producto exista en Play Console y tu cuenta sea tester de licencia.', 'fa-triangle-exclamation', 'text-amber-400');
+        const isUserAction = (Date.now() - _otBillingUserActionAt) < 60000;
+        if (isUserAction) {
+          showToast('Google Play Billing', result.error || 'No se pudo completar la compra. Verifica que el producto exista en Play Console y tu cuenta sea tester de licencia.', 'fa-triangle-exclamation', 'text-amber-400');
+        } else {
+          console.warn('Google Play Billing (boot):', result.error || 'no disponible');
+        }
       }
     };
 
     async function syncGooglePlayEntitlementOnBoot() {
       if (PREMIUM_ENFORCED) {
-        try { localStorage.removeItem(MONETIZATION_TEST_MODE_KEY); localStorage.removeItem('omnitask_trial_sim_override_v1'); } catch (_) {}
+        try { window.OmniStore.remove(MONETIZATION_TEST_MODE_KEY); window.OmniStore.remove('omnitask_trial_sim_override_v1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       }
       syncAntiReinstallTrialLock();
       try {
@@ -604,8 +757,10 @@
     }
 
     async function startPremiumPurchase() {
+      _otBillingUserActionAt = Date.now();
       try {
         if (window.OmniTaskNative && typeof window.OmniTaskNative.purchasePremium === 'function') {
+          if (typeof window.otTrackEvent === 'function') window.otTrackEvent('pro_purchase_started', { sku: PLAY_BILLING_PRODUCT_ID });
           showToast('Conectando con Google Play...', `Cargando producto ${PLAY_BILLING_PRODUCT_ID} (${PREMIUM_PRICE_LABEL}).`, 'fa-circle-info', 'text-amber-300');
           window.OmniTaskNative.purchasePremium(PLAY_BILLING_PRODUCT_ID);
           return;
@@ -622,6 +777,7 @@
     }
 
     async function restorePremiumPurchases() {
+      _otBillingUserActionAt = Date.now();
       try {
         if (window.OmniTaskNative && typeof window.OmniTaskNative.restorePurchases === 'function') {
           showToast('Verificando compras...', 'Consultando Google Play...', 'fa-arrows-rotate', 'text-sky-300');
@@ -638,10 +794,10 @@
     function handleVersionSecretTap() { /* Desactivado en producción */ }
 
     function setMonetizationTestMode(enabled) {
-      try { localStorage.setItem(MONETIZATION_TEST_MODE_KEY, enabled ? '1' : '0'); } catch (_) {}
+      try { window.OmniStore.set(MONETIZATION_TEST_MODE_KEY, enabled ? '1' : '0'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       applyPlanLocks();
       if (!enabled) {
-        try { localStorage.removeItem('omnitask_trial_sim_override_v1'); } catch (_) {}
+        try { window.OmniStore.remove('omnitask_trial_sim_override_v1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
         clearPaywallTeaserBlur();
       } else if (!canUseView(activeView)) {
         switchView('month');
@@ -656,20 +812,20 @@
 
     function simMonetizationState(action) {
       if (!isMonetizationEnforced()) {
-        try { localStorage.setItem(MONETIZATION_TEST_MODE_KEY, '1'); } catch (_) {}
+        try { window.OmniStore.set(MONETIZATION_TEST_MODE_KEY, '1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       }
       if (action === 'trial7') {
         const now = Date.now();
-        try { localStorage.setItem('omnitask_trial_sim_override_v1', '1'); } catch (_) {}
-        try { localStorage.setItem(TRIAL_START_STORAGE_KEY, String(now)); } catch (_) {}
-        try { localStorage.setItem(PREMIUM_STORAGE_KEY, '0'); } catch (_) {}
+        try { window.OmniStore.set('omnitask_trial_sim_override_v1', '1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+        try { window.OmniStore.set(TRIAL_START_STORAGE_KEY, String(now)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+        try { window.OmniStore.set(PREMIUM_STORAGE_KEY, '0'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
         saveVideoUnlockUntilMs(0);
         showToast('🧪 Simulación: Prueba 7 días', 'Reloj reiniciado a 7 días gratis.', 'fa-circle-check', 'text-emerald-400');
       } else if (action === 'expired') {
         const expiredStart = Date.now() - (TRIAL_MS + 3600000);
-        try { localStorage.setItem('omnitask_trial_sim_override_v1', '1'); } catch (_) {}
-        try { localStorage.setItem(TRIAL_START_STORAGE_KEY, String(expiredStart)); } catch (_) {}
-        try { localStorage.setItem(PREMIUM_STORAGE_KEY, '0'); } catch (_) {}
+        try { window.OmniStore.set('omnitask_trial_sim_override_v1', '1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+        try { window.OmniStore.set(TRIAL_START_STORAGE_KEY, String(expiredStart)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+        try { window.OmniStore.set(PREMIUM_STORAGE_KEY, '0'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
         saveVideoUnlockUntilMs(0);
         showToast('🧪 Simulación: Prueba vencida', 'Turnos, Salud, Bebé y +1 vehículo bloqueados.', 'fa-lock', 'text-rose-300');
       } else if (action === 'add12h') {
@@ -681,17 +837,17 @@
       } else if (action === 'premiumOn') {
         if (typeof tabVisibility === 'object' && tabVisibility) {
           Object.keys(tabVisibility).forEach(k => { tabVisibility[k] = true; });
-          try { localStorage.setItem(TAB_VISIBILITY_KEY, JSON.stringify(tabVisibility)); } catch (_) {}
+          try { window.OmniStore.set(TAB_VISIBILITY_KEY, JSON.stringify(tabVisibility)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
         }
         setPremium(true);
         showToast('🧪 Simulación: Premium ON', 'Acceso vitalicio sin anuncios activo.', 'fa-star', 'text-amber-300');
         return;
       } else if (action === 'day6') {
         const day6Start = Date.now() - (TRIAL_MS - 20 * 3600000);
-        try { localStorage.setItem('omnitask_trial_sim_override_v1', '1'); } catch (_) {}
-        try { localStorage.setItem(TRIAL_START_STORAGE_KEY, String(day6Start)); } catch (_) {}
-        try { localStorage.setItem(PREMIUM_STORAGE_KEY, '0'); } catch (_) {}
-        try { localStorage.removeItem('omnitask_day6_banner_dismissed'); } catch (_) {}
+        try { window.OmniStore.set('omnitask_trial_sim_override_v1', '1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+        try { window.OmniStore.set(TRIAL_START_STORAGE_KEY, String(day6Start)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+        try { window.OmniStore.set(PREMIUM_STORAGE_KEY, '0'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+        try { window.OmniStore.remove('omnitask_day6_banner_dismissed'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
         saveVideoUnlockUntilMs(0);
         showToast('🧪 Simulación: Día 6', 'Verás el aviso amigable de último día gratis.', 'fa-circle-info', 'text-amber-300');
       } else if (action === 'premiumOff') {
@@ -704,7 +860,7 @@
     }
 
     function dismissDay6Banner() {
-      try { localStorage.setItem('omnitask_day6_banner_dismissed', '1'); } catch (_) {}
+      try { window.OmniStore.set('omnitask_day6_banner_dismissed', '1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       const el = document.getElementById('trial-day6-banner');
       if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
     }
@@ -732,30 +888,28 @@
 
     function openWelcomeOnboarding(force) {
       if (!force) {
-        try { if (localStorage.getItem('omnitask_welcome_seen_v1') === '1') return; } catch (_) {}
+        try { if (window.OmniStore.get('omnitask_welcome_seen_v1') === '1') return; } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       }
       const modal = document.getElementById('welcome-onboarding-modal');
       if (!modal) return;
       setWelcomeStepUI(1);
-      const noteEl = document.getElementById('welcome-onboarding-trial-note');
-      if (noteEl) {
-        noteEl.textContent = isMonetizationEnforced()
-          ? '🎁 Acaban de comenzar tus 24 horas de prueba gratis con todos los módulos desbloqueados y sin anuncios.'
-          : '🎁 Tienes todos los módulos activos para probar la app a tu ritmo. Tus datos se guardan directo en tu teléfono.';
-      }
+      updateWelcomeTrialNoteUI();
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
 
     function closeWelcomeOnboarding() {
-      try { localStorage.setItem('omnitask_welcome_seen_v1', '1'); } catch (_) {}
+      try { window.OmniStore.set('omnitask_welcome_seen_v1', '1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       const modal = document.getElementById('welcome-onboarding-modal');
       if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
     }
 
     setTimeout(() => {
-      try { openWelcomeOnboarding(false); } catch (_) {}
+      try { openWelcomeOnboarding(false); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
     }, 550);
+    setTimeout(() => {
+      try { if (!_otTrialLockSynced) syncAntiReinstallTrialLock(true); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
+    }, 1500);
 
     setInterval(() => {
       if (isMonetizationEnforced()) {

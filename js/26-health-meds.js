@@ -167,6 +167,8 @@
           document.getElementById('medNotes').value = med.notes || '';
           const mAlEn = document.getElementById('medAlarmEnabled');
           if (mAlEn) mAlEn.checked = !!med.alarmEnabled;
+          const mStockEl = document.getElementById('medStockRemaining');
+          if (mStockEl) mStockEl.value = (typeof med.stockRemaining === 'number' && !isNaN(med.stockRemaining)) ? String(med.stockRemaining) : '';
           calculateDoseHelper();
         }
       } else {
@@ -179,6 +181,8 @@
         document.getElementById('medTime').value = '08:00';
         const mAlEn = document.getElementById('medAlarmEnabled');
         if (mAlEn) mAlEn.checked = true;
+        const mStockEl = document.getElementById('medStockRemaining');
+        if (mStockEl) mStockEl.value = '';
         const pInput = document.getElementById('medPerson');
         if (pInput && typeof window.getActiveHealthPatient === 'function') {
           const ap = window.getActiveHealthPatient();
@@ -332,9 +336,11 @@
         : '';
 
       const alarmEnabled = !!document.getElementById('medAlarmEnabled')?.checked;
+      const stockRaw = document.getElementById('medStockRemaining')?.value?.trim();
+      const stockRemaining = (stockRaw !== undefined && stockRaw !== '') ? Math.max(0, parseInt(stockRaw, 10) || 0) : null;
       const activePatId = (typeof window.getActiveHealthPatientId === 'function' ? window.getActiveHealthPatientId() : 'pat_1');
       const prevMed = medications.find(m => m.id === id);
-      const newMed = { id, patientId: document.getElementById('medPatientSelect')?.value || (prevMed && prevMed.patientId) || activePatId, person, name, doseVal, doseUnit, formType, formKind: inferMedFormKind(formType), calculatedDoseStr, time, frequency, startDate, duration, notes, alarmEnabled };
+      const newMed = { id, patientId: document.getElementById('medPatientSelect')?.value || (prevMed && prevMed.patientId) || activePatId, person, name, doseVal, doseUnit, formType, formKind: inferMedFormKind(formType), calculatedDoseStr, time, frequency, startDate, duration, notes, alarmEnabled, paused: prevMed ? !!prevMed.paused : false, stockRemaining };
 
       const existingIndex = medications.findIndex(m => m.id === id);
       if (existingIndex >= 0) {
@@ -367,7 +373,65 @@
       }, 'Eliminar');
     }
 
+
+    const SOS_MEDS_KEY = 'omnitask_sos_meds_v1';
+    function loadSosMeds() {
+      try { const a = JSON.parse(window.OmniStore.get(SOS_MEDS_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (_) { return []; }
+    }
+    function saveSosMeds(arr) {
+      try { window.OmniStore.set(SOS_MEDS_KEY, JSON.stringify(arr || [])); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('26-health-meds.js', _err); }
+    }
+    window.logSosMedPrompt = function () {
+      const txt = window.prompt('Toma SOS / única (ej. Paracetamol 500mg):', '');
+      if (txt === null || !txt.trim()) return;
+      const now = new Date();
+      const dateKey = formatDateKey(now.getFullYear(), now.getMonth(), now.getDate());
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const activePatId = typeof window.getActiveHealthPatientId === 'function' ? window.getActiveHealthPatientId() : 'pat_1';
+      const list = loadSosMeds();
+      list.unshift({ id: 'sos_' + Date.now(), patientId: activePatId, dateKey, time: timeStr, name: txt.trim() });
+      saveSosMeds(list.slice(0, 100));
+      renderTodayMedView();
+      if (typeof showToast === 'function') showToast('Toma SOS registrada', `${txt.trim()} (${timeStr})`, 'fa-bolt', 'text-amber-400');
+    };
+    window.deleteSosMed = function (id) {
+      saveSosMeds(loadSosMeds().filter(x => x && x.id !== id));
+      renderTodayMedView();
+    };
+    window.restockMedPrompt = function (id) {
+      const med = medications.find(m => m && m.id === id);
+      if (!med) return;
+      const val = window.prompt(`Reponer dosis de ${med.name} (¿cuántas sumar?):`, '10');
+      if (val === null) return;
+      const add = parseInt(String(val).replace(/[^0-9]/g, ''), 10);
+      if (!Number.isFinite(add) || add <= 0) return;
+      med.stockRemaining = (typeof med.stockRemaining === 'number' && !isNaN(med.stockRemaining) ? med.stockRemaining : 0) + add;
+      persistMedicationData();
+      renderAllMedsList();
+      if (typeof showToast === 'function') showToast('Stock actualizado', `${med.name}: ${med.stockRemaining} dosis disponibles.`, 'fa-boxes-stacked', 'text-emerald-400');
+    };
+
+    function toggleMedPause(id) {
+      const med = medications.find(m => m && m.id === id);
+      if (!med) return;
+      med.paused = !med.paused;
+      persistMedicationData();
+      showToast(
+        med.paused ? 'Tratamiento pausado' : 'Tratamiento reanudado',
+        med.paused ? `${med.name} quedó en pausa (sin recordatorios).` : `${med.name} volvió a estar activo.`,
+        med.paused ? 'fa-circle-pause' : 'fa-circle-play',
+        med.paused ? 'text-amber-400' : 'text-emerald-400'
+      );
+      renderTodayMedView();
+      renderMedCalendar();
+      renderAllMedsList();
+      refreshPrimaryCalendarMarkers();
+      renderMonthCalendar();
+    }
+    window.toggleMedPause = toggleMedPause;
+
     function toggleDoseLog(dateKey, doseId) {
+      if (typeof window.otTrackEvent === 'function') window.otTrackEvent('med_dose_logged', { is_baby: (typeof doseId === 'string' && (doseId.startsWith('baby::') || doseId.startsWith('baby_'))) ? 1 : 0 });
       if (typeof doseId === 'string' && (doseId.startsWith('baby::') || doseId.startsWith('baby_'))) {
         const bt = getBabyTrackerDataSafe();
         let babyId = null;
@@ -392,12 +456,14 @@
             if (baby) {
               if (!baby.health) baby.health = {};
               if (!baby.health.medLogs) baby.health.medLogs = {};
+              if (!baby.health.medLogTs) baby.health.medLogTs = {};
               const logKey = `${dateKey}_${rawDoseId}`;
               baby.health.medLogs[logKey] = !baby.health.medLogs[logKey];
+              baby.health.medLogTs[logKey] = typeof window.otNowMs === 'function' ? window.otNowMs() : Date.now();
               const isTaken = baby.health.medLogs[logKey];
 
               try {
-                localStorage.setItem('baby_tracker_multi_v1', JSON.stringify(bt));
+                window.OmniStore.set('baby_tracker_multi_v1', JSON.stringify(bt));
               } catch (e) {
                 console.error('Error saving baby tracker medLogs', e);
               }
@@ -423,17 +489,36 @@
 
       const logKey = `${dateKey}_${doseId}`;
       medLogs[logKey] = !medLogs[logKey];
+      const medIdPart = String(doseId).split('_')[0];
+      const medObj = medications.find(m => m && m.id === medIdPart);
+      let lowStockMsg = '';
+      if (medObj && typeof medObj.stockRemaining === 'number' && !isNaN(medObj.stockRemaining)) {
+        if (medLogs[logKey]) {
+          medObj.stockRemaining = Math.max(0, medObj.stockRemaining - 1);
+          if (medObj.stockRemaining <= 3) {
+            lowStockMsg = ` ⚠️ Quedan ${medObj.stockRemaining} dosis — hora de reponer.`;
+          }
+        } else {
+          medObj.stockRemaining = medObj.stockRemaining + 1;
+        }
+      }
       try {
-        const tsMap = JSON.parse(localStorage.getItem('cal_medlog_ts_v1') || '{}');
+        const tsMap = JSON.parse(window.OmniStore.get('cal_medlog_ts_v1') || '{}');
         tsMap[logKey] = typeof window.otNowMs === 'function' ? window.otNowMs() : Date.now();
-        localStorage.setItem('cal_medlog_ts_v1', JSON.stringify(tsMap));
-      } catch (_) {}
+        window.OmniStore.set('cal_medlog_ts_v1', JSON.stringify(tsMap));
+      } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('26-health-meds.js', _err); }
       persistMedicationData();
       
-      showToast(medLogs[logKey] ? 'Completado' : 'Pendiente', medLogs[logKey] ? 'Toma registrada como completada.' : 'Toma marcada como pendiente.', 'fa-pills', medLogs[logKey] ? 'text-emerald-400' : 'text-blue-400');
+      showToast(
+        medLogs[logKey] ? (lowStockMsg ? 'Stock bajo' : 'Completado') : 'Pendiente',
+        (medLogs[logKey] ? 'Toma registrada como completada.' : 'Toma marcada como pendiente.') + lowStockMsg,
+        lowStockMsg ? 'fa-triangle-exclamation' : 'fa-pills',
+        lowStockMsg ? 'text-amber-400' : (medLogs[logKey] ? 'text-emerald-400' : 'text-blue-400')
+      );
 
       renderTodayMedView();
       renderMedCalendar();
+      renderAllMedsList();
       refreshPrimaryCalendarMarkers();
       renderMonthCalendar();
       renderModalNotesList();
@@ -450,7 +535,7 @@
               ctrl.attended = !ctrl.attended;
             ctrl.updatedAt = Date.now();
               try {
-                localStorage.setItem('baby_tracker_multi_v1', JSON.stringify(bt));
+                window.OmniStore.set('baby_tracker_multi_v1', JSON.stringify(bt));
               } catch (e) { console.error(e); }
               if (typeof window.setBabyTrackerState === 'function') {
                 window.setBabyTrackerState(bt);
@@ -487,16 +572,16 @@
     function getHiddenCalendarPatientIdsSet() {
       const hidden = new Set();
       try {
-        const raw = localStorage.getItem('mimedicina_patients_v1');
+        const raw = window.OmniStore.get('mimedicina_patients_v1');
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.patients)) {
             parsed.patients.forEach(p => {
-              if (p && p.showInCalendar === false) hidden.add(p.id);
+              if (p && (typeof window.isEntityShownInLocalCalendar === 'function' ? !window.isEntityShownInLocalCalendar('patient', p.id, p.showInCalendar) : p.showInCalendar === false)) hidden.add(p.id);
             });
           }
         }
-      } catch (_) {}
+      } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('26-health-meds.js', _err); }
       return hidden;
     }
 
@@ -507,6 +592,7 @@
       const hiddenPats = respectCalendarVisibility ? getHiddenCalendarPatientIdsSet() : null;
 
       medications.forEach(med => {
+        if (med && med.paused) return;
         if (hiddenPats && hiddenPats.has((med && med.patientId) || 'pat_1')) return;
         const times = getMedicationDoseTimesForDate(
           med.startDate, med.time || '08:00', med.duration, med.frequency, dateKey
@@ -520,6 +606,7 @@
       const bt = includeBaby ? getBabyTrackerDataSafe() : null;
       if (bt && Array.isArray(bt.babies)) {
         bt.babies.forEach((baby, bIdx) => {
+          if (respectCalendarVisibility && baby && (typeof window.isEntityShownInLocalCalendar === 'function' ? !window.isEntityShownInLocalCalendar('baby', baby.id, baby.profile && baby.profile.showInCalendar) : (baby.profile && baby.profile.showInCalendar === false))) return;
           const bName = (baby.profile && baby.profile.name) ? baby.profile.name.trim() : `Bebé ${bIdx + 1}`;
           const bDoses = getBabyDosesForDate(baby, dateKey);
           bDoses.forEach(bd => {
@@ -740,8 +827,45 @@
 
       const activePatId = typeof window.getActiveHealthPatientId === 'function' ? window.getActiveHealthPatientId() : 'pat_1';
       const doses = getDosesForMedDate(dateKey, false).filter(d => ((d.med && d.med.patientId) || 'pat_1') === activePatId);
+      const adhEl = document.getElementById('med-adherence-badge');
+      if (adhEl) {
+        let sched7 = 0, taken7 = 0;
+        for (let off = 0; off < 7; off++) {
+          const dt7 = new Date(today.getFullYear(), today.getMonth(), today.getDate() - off);
+          const dk7 = formatDateKey(dt7.getFullYear(), dt7.getMonth(), dt7.getDate());
+          const d7 = getDosesForMedDate(dk7, false).filter(d => ((d.med && d.med.patientId) || 'pat_1') === activePatId);
+          d7.forEach(item => {
+            sched7++;
+            if (medLogs[`${dk7}_${item.doseId}`]) taken7++;
+          });
+        }
+        if (sched7 > 0) {
+          const pct7 = Math.round((taken7 / sched7) * 100);
+          adhEl.textContent = `📊 Adherencia 7d: ${pct7}% (${taken7}/${sched7})`;
+          adhEl.classList.remove('hidden');
+        } else {
+          adhEl.classList.add('hidden');
+        }
+      }
 
-      if (doses.length === 0) {
+      const sosToday = loadSosMeds().filter(s => s && s.dateKey === dateKey && (s.patientId || 'pat_1') === activePatId);
+      const sosHtml = sosToday.map(s => `
+        <div class="p-2.5 rounded-xl border border-amber-500/35 bg-amber-950/15 flex items-center justify-between text-xs gap-2">
+          <div class="flex min-w-0 flex-1 items-center gap-2.5">
+            <span class="font-mono font-bold text-amber-300 shrink-0">${formatTime(s.time)}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-semibold text-slate-100 truncate">${escapeHtml(s.name)}</span>
+                <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">⚡ SOS</span>
+              </div>
+              <span class="block text-[11px] text-slate-400">Toma única registrada</span>
+            </div>
+          </div>
+          <button type="button" data-action="deleteSosMed" data-arg="${escapeHtml(s.id)}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400" aria-label="Eliminar toma SOS"><i class="fa-solid fa-trash-can"></i></button>
+        </div>
+      `).join('');
+
+      if (doses.length === 0 && sosToday.length === 0) {
         container.innerHTML = `
           <div class="rounded-xl border border-slate-800 bg-slate-900/50 py-6 text-center">
             <i class="fa-solid fa-circle-check mb-2 text-3xl text-slate-600"></i>
@@ -773,18 +897,18 @@
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <span class="font-semibold ${isTaken ? 'ot-line-through text-slate-500' : 'text-slate-100'} truncate">${escapeHtml(item.med.name)}</span>
-                  ${item.isBaby ? '<span class="text-[9px] font-bold px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40">BEBÉ</span>' : ''}
+                  ${item.isBaby ? '<span class="text-[11px] font-bold px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40">BEBÉ</span>' : ''}
                 </div>
-                <span class="block break-words text-[10px] text-slate-400 mt-0.5">${escapeHtml(doseDetails)}</span>
+                <span class="block break-words text-[11px] text-slate-400 mt-0.5">${escapeHtml(doseDetails)}</span>
               </div>
             </div>
-            <button type="button" onclick="toggleDoseLog(${jsArg(dateKey)}, ${jsArg(item.doseId)})" aria-label="${isTaken ? 'Marcar toma como pendiente' : 'Marcar toma como tomada'}" title="${isTaken ? 'Marcar como pendiente' : 'Marcar como tomada'}" class="px-3 py-1.5 rounded-lg border flex items-center gap-1.5 font-bold text-xs transition-all active:scale-95 shrink-0 ${isTaken ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300' : (item.isBaby ? 'border-sky-500 bg-sky-600 hover:bg-sky-500 text-white shadow' : 'border-blue-500 bg-blue-600 hover:bg-blue-500 text-white shadow')}">
+            <button type="button" data-action="toggleDoseLog" data-args="${escapeHtml(JSON.stringify([dateKey, item.doseId]))}" aria-label="${isTaken ? 'Marcar toma como pendiente' : 'Marcar toma como tomada'}" title="${isTaken ? 'Marcar como pendiente' : 'Marcar como tomada'}" class="px-3 py-1.5 rounded-lg border flex items-center gap-1.5 font-bold text-xs transition-all active:scale-95 shrink-0 ${isTaken ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300' : (item.isBaby ? 'border-sky-500 bg-sky-600 hover:bg-sky-500 text-white shadow' : 'border-blue-500 bg-blue-600 hover:bg-blue-500 text-white shadow')}">
               <i class="fa-solid ${isTaken ? 'fa-circle-check text-emerald-400' : 'fa-circle text-white'}"></i>
               <span>${isTaken ? 'Tomada' : 'Dar Toma'}</span>
             </button>
           </div>
         `;
-      }).join('');
+      }).join('') + sosHtml;
     }
 
     function setHealthControlStatsMode(mode) {
@@ -886,7 +1010,7 @@
         : groups.get(selectedControlStatsPerson).name;
       const card = (label, value, colorClass) => `
         <div class="bg-[#1e2733] p-3 rounded-xl border border-slate-700/60">
-          <span class="text-[10px] text-slate-400 font-semibold">${label}</span>
+          <span class="text-[11px] text-slate-400 font-semibold">${label}</span>
           <strong class="block text-xl ${colorClass} font-black truncate">${value}</strong>
         </div>`;
       const overview = document.getElementById('controlStatsOverview');
@@ -918,23 +1042,23 @@
             .map(control => `
               <div class="p-2 rounded-lg bg-slate-950/80 border border-slate-800 space-y-0.5">
                 <span class="block text-[11px] font-semibold text-slate-200 capitalize">${escapeHtml(formatHealthControlDate(control.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span>
-                <span class="block text-[10px] text-slate-400"><span class="text-slate-500">Hora:</span> ${escapeHtml(control.time)} · <span class="text-indigo-300">${escapeHtml(formatHealthControlTypes(control))}</span></span>
-                ${control.attended === true ? '<span class="block text-[10px] font-bold text-emerald-300">✔ Asistió</span>' : ''}
-                <span class="block text-[10px] text-slate-400"><span class="text-slate-500">Lugar:</span> ${escapeHtml(control.location) || '—'}</span>
-                <span class="block text-[10px] text-slate-400"><span class="text-slate-500">Detalle:</span> ${escapeHtml(control.notes) || '—'}</span>
+                <span class="block text-[11px] text-slate-400"><span class="text-slate-500">Hora:</span> ${escapeHtml(control.time)} · <span class="text-indigo-300">${escapeHtml(formatHealthControlTypes(control))}</span></span>
+                ${control.attended === true ? '<span class="block text-[11px] font-bold text-emerald-300">✔ Asistió</span>' : ''}
+                <span class="block text-[11px] text-slate-400"><span class="text-slate-500">Lugar:</span> ${escapeHtml(control.location) || '—'}</span>
+                <span class="block text-[11px] text-slate-400"><span class="text-slate-500">Detalle:</span> ${escapeHtml(control.notes) || '—'}</span>
                 <div class="flex items-center justify-end gap-1 pt-1">
-                  <button type="button" onclick="${control.isBaby ? `openBabyControlModal(${jsArg(control.date)}, ${jsArg(control.id)})` : `openHealthControlForm(${jsArg(control.id)})`}" aria-label="Editar control" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-300 hover:text-indigo-300 flex items-center gap-1"><i class="fa-solid fa-pen"></i> Editar</button>
-                  <button type="button" onclick="deleteHealthControl(${jsArg(control.id)}, ${control.isBaby ? 'true' : 'false'}, ${jsArg(control.babyId || '')})" aria-label="Eliminar control" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-300 hover:text-red-400 flex items-center gap-1"><i class="fa-solid fa-trash-can"></i> Eliminar</button>
+                  <button type="button" data-action="openHealthOrBabyControl" data-args="${escapeHtml(JSON.stringify([!!control.isBaby, control.date || '', control.id]))}" aria-label="Editar control" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-300 hover:text-indigo-300 flex items-center gap-1"><i class="fa-solid fa-pen"></i> Editar</button>
+                  <button type="button" data-action="deleteHealthControl" data-args="${escapeHtml(JSON.stringify([control.id, !!control.isBaby, control.babyId || '']))}" aria-label="Eliminar control" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-300 hover:text-red-400 flex items-center gap-1"><i class="fa-solid fa-trash-can"></i> Eliminar</button>
                 </div>
               </div>`).join('');
           return `<div class="rounded-lg bg-slate-900 border ${isSelected ? 'border-indigo-400/70' : 'border-slate-800'} overflow-hidden">
             <div class="flex items-center gap-2">
-              <button type="button" data-person-key="${escapeHtml(key)}" aria-pressed="${isSelected}" onclick="selectHealthControlStatsPerson(this.dataset.personKey)" class="flex-1 min-w-0 flex items-center justify-between gap-3 p-2.5 text-left hover:bg-slate-800/70 transition-colors">
+              <button type="button" data-person-key="${escapeHtml(key)}" aria-pressed="${isSelected}" data-action="selectHealthControlStatsPerson" data-arg-dataset="personKey" class="flex-1 min-w-0 flex items-center justify-between gap-3 p-2.5 text-left hover:bg-slate-800/70 transition-colors">
                 <span class="text-xs font-bold text-slate-100 truncate">${escapeHtml(group.name)}</span>
-                <span class="text-[10px] text-slate-400 whitespace-nowrap">${count} control${count !== 1 ? 'es' : ''}</span>
+                <span class="text-[11px] text-slate-400 whitespace-nowrap">${count} control${count !== 1 ? 'es' : ''}</span>
               </button>
-              <button type="button" data-person-key="${escapeHtml(key)}" aria-label="${expanded ? 'Ocultar' : 'Mostrar'} detalle de ${escapeHtml(group.name)}" aria-expanded="${expanded}" onclick="toggleHealthControlStatsPerson(this.dataset.personKey)" class="px-3 py-2.5 text-slate-400 hover:text-white transition-colors">
-                <i class="fa-solid fa-chevron-right text-[10px] transition-transform ${expanded ? 'rotate-90' : ''}"></i>
+              <button type="button" data-person-key="${escapeHtml(key)}" aria-label="${expanded ? 'Ocultar' : 'Mostrar'} detalle de ${escapeHtml(group.name)}" aria-expanded="${expanded}" data-action="toggleHealthControlStatsPerson" data-arg-dataset="personKey" class="px-3 py-2.5 text-slate-400 hover:text-white transition-colors">
+                <i class="fa-solid fa-chevron-right text-[11px] transition-transform ${expanded ? 'rotate-90' : ''}"></i>
               </button>
             </div>
             <div class="${expanded ? 'block' : 'hidden'} border-t border-slate-800 p-2 space-y-1.5">${itemsHTML}</div>
@@ -977,15 +1101,29 @@
           ? `${med.doseVal} ${med.doseUnit} (${med.calculatedDoseStr}) - Frasco: ${med.formType}`
           : `${med.doseVal} ${med.doseUnit} ${med.formType ? `(${med.formType})` : ''}`;
 
+        const hasStock = typeof med.stockRemaining === 'number' && !isNaN(med.stockRemaining);
+        const lowStock = hasStock && med.stockRemaining <= 3;
+        const stockBadge = hasStock
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold border ${lowStock ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-sky-500/15 text-sky-300 border-sky-500/30'}">${lowStock ? `⚠️ Quedan ${med.stockRemaining} · Reponer` : `📦 ${med.stockRemaining} dosis`}</span><button type="button" data-action="restockMedPrompt" data-arg="${escapeHtml(med.id)}" class="px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 active:scale-95" title="Sumar dosis al stock">+ Reponer</button>`
+          : '';
+        const pausedBadge = med.paused
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">⏸ Pausado</span>`
+          : '';
         return `
-          <div class="p-3 rounded-xl border border-slate-800 bg-slate-900 shadow-sm space-y-1.5">
-            <div class="flex items-center justify-between">
-              <h4 class="font-extrabold text-sm text-slate-100">${escapeHtml(med.name)}</h4>
-              <div class="flex items-center gap-1">
-                <button onclick="openMedModal(${jsArg(med.id)})" class="p-1 text-slate-400 hover:text-blue-400 rounded">
+          <div class="p-3 rounded-xl border ${med.paused ? 'border-amber-500/35 opacity-80' : 'border-slate-800'} bg-slate-900 shadow-sm space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                <h4 class="font-extrabold text-sm text-slate-100 truncate">${escapeHtml(med.name)}</h4>
+                ${pausedBadge}${stockBadge}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-action="toggleMedPause" data-arg="${escapeHtml(med.id)}" class="px-2 py-1 rounded-lg text-[11px] font-bold border transition-all active:scale-95 ${med.paused ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/40' : 'bg-slate-800 text-amber-300 border-slate-700'}" title="${med.paused ? 'Reanudar tratamiento' : 'Pausar tratamiento'}">
+                  ${med.paused ? '▶ Reanudar' : '⏸ Pausar'}
+                </button>
+                <button data-action="openMedModal" data-arg="${escapeHtml(med.id)}" class="p-1 text-slate-400 hover:text-blue-400 rounded" aria-label="Editar medicamento">
                   <i class="fa-solid fa-pen"></i>
                 </button>
-                <button onclick="deleteMed(${jsArg(med.id)})" class="p-1 text-slate-400 hover:text-red-400 rounded">
+                <button data-action="deleteMed" data-arg="${escapeHtml(med.id)}" class="p-1 text-slate-400 hover:text-red-400 rounded" aria-label="Eliminar medicamento">
                   <i class="fa-solid fa-trash-can"></i>
                 </button>
               </div>
@@ -1142,7 +1280,7 @@
       const selectedLabel = selectedMedStatsId === null ? 'Todos' : groups.get(selectedMedStatsId).med.name;
       const card = (label, value, colorClass) => `
         <div class="bg-[#1e2733] p-3 rounded-xl border border-slate-700/60">
-          <span class="text-[10px] text-slate-400 font-semibold">${label}</span>
+          <span class="text-[11px] text-slate-400 font-semibold">${label}</span>
           <strong class="block text-xl ${colorClass} font-black truncate">${value}</strong>
         </div>`;
       overview.innerHTML =
@@ -1173,18 +1311,18 @@
           const itemsHTML = [...group.items]
             .sort((a, b) => `${a.dateKey} ${a.time}`.localeCompare(`${b.dateKey} ${b.time}`))
             .map(item => `
-              <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-950/80 border border-slate-800 text-[10px]">
+              <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-950/80 border border-slate-800 text-[11px]">
                 <span class="text-slate-300 capitalize">${escapeHtml(formatHealthControlDate(item.dateKey, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))} · ${escapeHtml(formatTime(item.time))}</span>
                 ${statusLabel[item.status]}
               </div>`).join('');
           return `<div class="rounded-lg bg-slate-900 border ${isSelected ? 'border-blue-400/70' : 'border-slate-800'} overflow-hidden">
             <div class="flex items-center gap-2">
-              <button type="button" data-med-id="${escapeHtml(id)}" aria-pressed="${isSelected}" onclick="selectMedicationStatsMed(this.dataset.medId)" class="flex-1 min-w-0 flex items-center justify-between gap-3 p-2.5 text-left hover:bg-slate-800/70 transition-colors">
+              <button type="button" data-med-id="${escapeHtml(id)}" aria-pressed="${isSelected}" data-action="selectMedicationStatsMed" data-arg-dataset="medId" class="flex-1 min-w-0 flex items-center justify-between gap-3 p-2.5 text-left hover:bg-slate-800/70 transition-colors">
                 <span class="text-xs font-bold text-slate-100 truncate">${escapeHtml(group.med.name)}</span>
-                <span class="text-[10px] text-slate-400 whitespace-nowrap">${group.taken} de ${total} toma${total !== 1 ? 's' : ''} · ${percent(group.taken, group.missed)}</span>
+                <span class="text-[11px] text-slate-400 whitespace-nowrap">${group.taken} de ${total} toma${total !== 1 ? 's' : ''} · ${percent(group.taken, group.missed)}</span>
               </button>
-              <button type="button" data-med-id="${escapeHtml(id)}" aria-label="${expanded ? 'Ocultar' : 'Mostrar'} tomas de ${escapeHtml(group.med.name)}" aria-expanded="${expanded}" onclick="toggleMedicationStatsGroup(this.dataset.medId)" class="px-3 py-2.5 text-slate-400 hover:text-white transition-colors">
-                <i class="fa-solid fa-chevron-right text-[10px] transition-transform ${expanded ? 'rotate-90' : ''}"></i>
+              <button type="button" data-med-id="${escapeHtml(id)}" aria-label="${expanded ? 'Ocultar' : 'Mostrar'} tomas de ${escapeHtml(group.med.name)}" aria-expanded="${expanded}" data-action="toggleMedicationStatsGroup" data-arg-dataset="medId" class="px-3 py-2.5 text-slate-400 hover:text-white transition-colors">
+                <i class="fa-solid fa-chevron-right text-[11px] transition-transform ${expanded ? 'rotate-90' : ''}"></i>
               </button>
             </div>
             <div class="${expanded ? 'block' : 'hidden'} border-t border-slate-800 p-2 space-y-1.5 max-h-64 overflow-y-auto">${itemsHTML}</div>

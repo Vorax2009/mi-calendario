@@ -3,24 +3,25 @@
 
       function loadBillProfilesStore() {
         try {
-          const raw = localStorage.getItem(BP_KEY);
+          const raw = window.OmniStore.get(BP_KEY);
           if (raw) {
             const p = JSON.parse(raw);
-            if (p && Array.isArray(p.profiles) && p.profiles.length > 0) {
+            if (p && Array.isArray(p.profiles)) {
               if (!p.deletedIds || typeof p.deletedIds !== 'object') p.deletedIds = {};
-              if (!p.profiles.some(x => x.id === p.activeProfileId)) p.activeProfileId = p.profiles[0].id;
+              if (p.profiles.length > 0 && !p.profiles.some(x => x.id === p.activeProfileId)) p.activeProfileId = p.profiles[0].id;
+              if (p.profiles.length === 0) p.activeProfileId = '';
               return p;
             }
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('16-bills-profiles.js', _err); }
         return {
-          activeProfileId: 'fin_1',
-          profiles: [{ id: 'fin_1', name: 'Mis Finanzas', emoji: '💸', updatedAt: Date.now() }],
+          activeProfileId: '',
+          profiles: [],
           deletedIds: {}
         };
       }
       function saveBillProfilesStore(s) {
-        try { localStorage.setItem(BP_KEY, JSON.stringify(s)); } catch (_) {}
+        try { window.OmniStore.set(BP_KEY, JSON.stringify(s)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('16-bills-profiles.js', _err); }
       }
 
       window.getActiveBillProfileId = function () {
@@ -36,11 +37,15 @@
       };
 
       function hasCreatedBillProfile() {
-        try { if (localStorage.getItem(BP_KEY)) return true; } catch (_) {}
+        const sNow = loadBillProfilesStore();
+        if (sNow && Array.isArray(sNow.profiles) && sNow.profiles.length > 0) return true;
         try {
-          const b = JSON.parse(localStorage.getItem('cal_bills_v1') || '[]');
+          if (window.OmniStore.get('omnitask_master_profiles_v1')) return false;
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('16-bills-profiles.js', _err); }
+        try {
+          const b = JSON.parse(window.OmniStore.get('cal_bills_v1') || '[]');
           if (Array.isArray(b) && b.length > 0) return true;
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('16-bills-profiles.js', _err); }
         return false;
       }
 
@@ -54,7 +59,7 @@
             desc: 'Controla cuentas por pagar, gastos mensuales y estadísticas por perfil.',
             btnText: '+ Crear perfil de Finanzas',
             btnClass: 'bg-emerald-600 hover:bg-emerald-500',
-            onclick: 'openBillProfileModal(true)'
+            onclick: 'openMasterProfileModal(false)'
           });
         }
         if (needGate) return;
@@ -62,16 +67,30 @@
         const bar = document.getElementById('bills-profiles-bar');
         const active = s.profiles.find(p => p.id === s.activeProfileId) || s.profiles[0];
         if (bar) {
-          if (s.profiles.length <= 1) {
+          if (s.profiles.length === 0) {
             bar.innerHTML = '';
             bar.classList.add('hidden');
           } else {
-            bar.classList.remove('hidden');
-            bar.innerHTML = s.profiles.map(p => `
-              <button type="button" onclick="selectBillProfile(${jsArg(p.id)})" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all active:scale-95 ${p.id === active.id ? 'bg-emerald-600 text-white shadow' : 'bg-[#1e2733] text-slate-300 border border-slate-700/60'}">
-                ${(p.avatarId && p.avatarId !== 'emoji' && window.getOmniTaskAvatarHtml) ? window.getOmniTaskAvatarHtml(p.avatarId, escapeHtml(p.emoji || '💸'), 18) : `<span>${escapeHtml(p.emoji || '💸')}</span>`}<span>${escapeHtml(p.name || 'Finanzas')}</span>
-              </button>`).join('') + `
-              <button type="button" onclick="openBillProfileModal(false)" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-900/80 text-emerald-300 border border-emerald-500/40 active:scale-95 ml-auto shrink-0">+ Otro perfil</button>`;
+            const hasCloudProfile = s.profiles.some(p => p && p.isCloudShared);
+            const pillsHtml = s.profiles.map(p => `
+              <button type="button" data-action="selectBillProfile" data-arg="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all active:scale-95 ${p.id === active.id ? 'bg-emerald-600 text-white shadow' : 'bg-[#1e2733] text-slate-300 border border-slate-700/60'}">
+                ${(p.avatarId && p.avatarId !== 'emoji' && window.getOmniTaskAvatarHtml) ? window.getOmniTaskAvatarHtml(p.avatarId, escapeHtml(p.emoji || '💸'), 18) : `<span>${escapeHtml(p.emoji || '💸')}</span>`}<span>${escapeHtml(p.name || 'Finanzas')}</span>${p.isCloudShared ? `<i class="fa-solid fa-cloud text-[11px] text-sky-200/90 shrink-0" title="Compartido desde la nube" aria-label="Compartido desde la nube"></i>` : ''}
+              </button>`).join('');
+            const activeAv = (active.avatarId && active.avatarId !== 'emoji' && window.getOmniTaskAvatarHtml) ? window.getOmniTaskAvatarHtml(active.avatarId, escapeHtml(active.emoji || '💸'), 18) : `<span>${escapeHtml(active.emoji || '💸')}</span>`;
+            if (typeof window.otRenderCollapsibleProfileBar === 'function') {
+              window.otRenderCollapsibleProfileBar(bar, {
+                activeName: active.name || 'Mis Finanzas',
+                activeAvatarHtml: activeAv,
+                count: s.profiles.length,
+                hideWhenSingle: !hasCloudProfile,
+                defaultExpanded: true,
+                pillsHtml,
+                rerender: window.renderBillProfilesBar
+              });
+            } else {
+              bar.classList.remove('hidden');
+              bar.innerHTML = pillsHtml;
+            }
           }
         }
         const eEl = document.getElementById('bills-active-emoji');
@@ -164,16 +183,16 @@
           s.deletedIds[active.id] = typeof window.otNowMs === 'function' ? window.otNowMs() : Date.now();
           s.profiles = s.profiles.filter(p => p.id !== active.id);
           if (s.profiles.length === 0) {
-            try { localStorage.removeItem(BP_KEY); } catch (_) {}
+            try { window.OmniStore.remove(BP_KEY); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('16-bills-profiles.js', _err); }
           } else {
             s.activeProfileId = s.profiles[0].id;
             saveBillProfilesStore(s);
           }
           try {
-            const bills = JSON.parse(localStorage.getItem('cal_bills_v1') || '[]');
+            const bills = JSON.parse(window.OmniStore.get('cal_bills_v1') || '[]');
             const remaining = bills.filter(b => !(b && ((b.profileId || 'fin_1') === active.id)));
-            localStorage.setItem('cal_bills_v1', JSON.stringify(remaining));
-          } catch (_) {}
+            window.OmniStore.set('cal_bills_v1', JSON.stringify(remaining));
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('16-bills-profiles.js', _err); }
           if (typeof window.renderBillsView === 'function') window.renderBillsView();
           if (typeof window.scheduleHubSyncDebounced === 'function') window.scheduleHubSyncDebounced();
           if (typeof showToast === 'function') showToast('Perfil eliminado', active.name || 'Perfil eliminado', 'fa-trash-can', 'text-amber-400');

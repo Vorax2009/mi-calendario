@@ -28,20 +28,20 @@
 
       function loadBtCloudConfig() {
         try {
-          const raw = localStorage.getItem(BT_CLOUD_CONFIG_KEY);
+          const raw = window.OmniStore.get(BT_CLOUD_CONFIG_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && parsed.dbUrl && parsed.roomCode) return parsed;
           }
-        } catch (e) {}
+        } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
         return { enabled: false, dbUrl: '', roomCode: '', deviceName: '' };
       }
 
       function saveBtCloudConfigState(cfg) {
         btCloudConfig = cfg;
         try {
-          localStorage.setItem(BT_CLOUD_CONFIG_KEY, JSON.stringify(cfg));
-        } catch (e) {}
+          window.OmniStore.set(BT_CLOUD_CONFIG_KEY, JSON.stringify(cfg));
+        } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
         updateBtCloudSyncUI();
       }
 
@@ -84,7 +84,7 @@
               if (shifts.length > 0) out[dk] = shifts;
             });
           }
-        } catch (e) {}
+        } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
         return {
           calendarShifts: out,
           deletedShiftIds: (typeof getPrunedDeletedShiftIds === 'function') ? getPrunedDeletedShiftIds() : {},
@@ -102,7 +102,7 @@
             delMap[id] = Number(remoteDel[id]) || Date.now();
           }
         });
-        try { localStorage.setItem('cal_deleted_shift_ids_v1', JSON.stringify(delMap)); } catch (e) {}
+        try { window.OmniStore.set('cal_deleted_shift_ids_v1', JSON.stringify(delMap)); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
 
         // Remove locally deleted shifts that appear in delMap
         Object.keys(dayDataMap).forEach(dk => {
@@ -131,8 +131,8 @@
           });
         });
         if (changed) {
-          try { if (typeof saveToLocalStorage === 'function') saveToLocalStorage({ skipCloudPush: true }); } catch (e) {}
-          try { if (typeof renderCalendar === 'function') renderCalendar(); } catch (e) {}
+          try { if (typeof saveToLocalStorage === 'function') saveToLocalStorage({ skipCloudPush: true }); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
+          try { if (typeof renderCalendar === 'function') renderCalendar(); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
         }
         return changed;
       }
@@ -142,7 +142,7 @@
         const base = normalizeFirebaseDbUrl(DEFAULT_OMNITASK_FIREBASE_URL || btCloudConfig.dbUrl);
         if (DEFAULT_OMNITASK_FIREBASE_URL && btCloudConfig.dbUrl !== DEFAULT_OMNITASK_FIREBASE_URL) {
           btCloudConfig.dbUrl = DEFAULT_OMNITASK_FIREBASE_URL;
-          try { localStorage.setItem(BT_CLOUD_SYNC_KEY, JSON.stringify(btCloudConfig)); } catch (e) {}
+          try { window.OmniStore.set(BT_CLOUD_SYNC_KEY, JSON.stringify(btCloudConfig)); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
         }
         const room = sanitizeRoomCode(btCloudConfig.roomCode);
         if (!base || !room) return '';
@@ -170,7 +170,7 @@
           if (obj && obj.u && obj.r) {
             return { dbUrl: normalizeFirebaseDbUrl(obj.u), roomCode: sanitizeRoomCode(obj.r) };
           }
-        } catch (e) {}
+        } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
         return null;
       }
 
@@ -636,11 +636,11 @@
                   const nowStr = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                   updateBtCloudSyncUI('online', `✔ Actualizado en vivo (${nowStr}) por ${remoteData.updatedBy || 'otro celular'}.`);
                 }
-              } catch (e) {}
+              } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
             };
             btCloudEventSource.addEventListener('put', handleFirebaseSseEvent);
             btCloudEventSource.addEventListener('patch', handleFirebaseSseEvent);
-          } catch (e) {}
+          } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
         }
 
         // 2. Respaldo por consulta periódica (ideal para WebView / APK móvil)
@@ -658,7 +658,7 @@
 
       function stopBabyCloudRealtimeListener() {
         if (btCloudEventSource) {
-          try { btCloudEventSource.close(); } catch (e) {}
+          try { btCloudEventSource.close(); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
           btCloudEventSource = null;
         }
         if (btCloudPollInterval) {
@@ -786,7 +786,7 @@
         const endpoint = getBtCloudEndpointUrl();
         stopBabyCloudRealtimeListener();
         if (endpoint) {
-          try { await fetch(endpoint, { method: 'DELETE' }); } catch (e) {}
+          try { await fetch(endpoint, { method: 'DELETE' }); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
         }
         saveBtCloudConfigState({
           enabled: false,
@@ -824,7 +824,7 @@
           __bt().saveState({ skipCloudPush: !roomCode });
           if (typeof renderBtHeader === 'function') renderBtHeader();
           if (typeof updateBtCloudSyncUI === 'function') updateBtCloudSyncUI();
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', _err); }
       };
 
       function disconnectBabyCloudSync() {
@@ -894,7 +894,7 @@
       if (btCloudConfig && btCloudConfig.enabled) {
         startBabyCloudRealtimeListener();
       }
-    } catch (e) {}
+    } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
   });
   document.addEventListener('visibilitychange', function() {
     if (document.visibilityState === 'visible' && btCloudConfig && btCloudConfig.enabled) {

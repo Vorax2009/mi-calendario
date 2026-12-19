@@ -1,6 +1,7 @@
 // Verificador automático de nuevas actualizaciones en Play Store (vía version.json en GitHub Pages)
     (function () {
-      const OMNITASK_APP_VERSION = '1.3.3';
+      const OMNITASK_APP_VERSION = '1.4.3';
+      window.OMNITASK_APP_VERSION = OMNITASK_APP_VERSION;
       const VERSION_CHECK_URL = 'https://vorax2009.github.io/mi-calendario/version.json';
       const PLAY_STORE_WEB_URL = 'https://play.google.com/store/apps/details?id=cl.vorax2009.micalendario';
       const PLAY_STORE_MARKET_URL = 'market://details?id=cl.vorax2009.micalendario';
@@ -39,11 +40,11 @@
           </div>
         `;
         document.body.appendChild(wrap);
-        document.getElementById('omnitask-upd-later').onclick = () => {
-          try { localStorage.setItem('omnitask_update_dismissed', String(remoteVersion)); } catch (e) {}
+        window.otSetClick(document.getElementById('omnitask-upd-later'), () => {
+          try { window.OmniStore.set('omnitask_update_dismissed', String(remoteVersion)); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('05-version-check.js', e); }
           wrap.remove();
-        };
-        document.getElementById('omnitask-upd-go').onclick = () => {
+        });
+        window.otSetClick(document.getElementById('omnitask-upd-go'), () => {
           const isAndroid = /Android/i.test(navigator.userAgent || '');
           const target = playUrl || PLAY_STORE_WEB_URL;
           if (isAndroid) {
@@ -53,7 +54,7 @@
             window.open(target, '_blank');
           }
           wrap.remove();
-        };
+        });
       }
 
       async function checkOmniTaskUpdate() {
@@ -62,12 +63,18 @@
           const res = await fetch(VERSION_CHECK_URL + '?t=' + Date.now(), { cache: 'no-store' });
           if (!res.ok) return;
           const data = await res.json();
-          if (!data || !data.version) return;
+          if (!data) return;
+          if (typeof data.rewardedVideosPaused === 'boolean') {
+            window._otRemoteRewardedPaused = data.rewardedVideosPaused;
+            try { window.OmniStore.set('omnitask_remote_videos_paused_v1', data.rewardedVideosPaused ? '1' : '0'); } catch (_err) { if (typeof window.reportAppError === 'function') window.reportAppError('05-version-check.js', _err); }
+            if (typeof applyPlanLocks === 'function') applyPlanLocks();
+          }
+          if (!data.version) return;
           if (compareSemver(data.version, OMNITASK_APP_VERSION) <= 0) return;
-          const dismissed = localStorage.getItem('omnitask_update_dismissed');
+          const dismissed = window.OmniStore.get('omnitask_update_dismissed');
           if (dismissed === String(data.version)) return;
           showOmniTaskUpdateModal(data.version, data.notes, data.playStoreUrl);
-        } catch (e) {}
+        } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('05-version-check.js', e); }
       }
 
       window.addEventListener('DOMContentLoaded', () => {

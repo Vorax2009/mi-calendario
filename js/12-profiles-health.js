@@ -21,32 +21,32 @@
 
         let billsSum = 0;
         try {
-          const bList = Array.isArray(billsListOpt) ? billsListOpt : JSON.parse(localStorage.getItem('cal_bills_v1') || '[]');
+          const bList = Array.isArray(billsListOpt) ? billsListOpt : JSON.parse(window.OmniStore.get('cal_bills_v1') || '[]');
           const monthBills = bList.filter(b => b && String(b.due || '').startsWith(ym));
           const sourceBills = monthBills.length > 0 ? monthBills : bList;
           billsSum = sourceBills.reduce((s, b) => s + (Number(b.amount) || 0), 0);
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
         let vehSum = 0;
         try {
-          const vList = JSON.parse(localStorage.getItem('cal_vehicles_v1') || '[]');
+          const vList = JSON.parse(window.OmniStore.get('cal_vehicles_v1') || '[]');
           vList.forEach(v => {
             (Array.isArray(v?.history) ? v.history : []).forEach(h => {
               const dt = String(h?.completedDate || h?.dueDate || '');
               if (dt.startsWith(ym)) vehSum += (Number(h.cost) || 0);
             });
           });
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
         let petSum = 0;
         try {
-          const pList = JSON.parse(localStorage.getItem('cal_pets_v1') || '[]');
+          const pList = JSON.parse(window.OmniStore.get('cal_pets_v1') || '[]');
           pList.forEach(p => {
             (Array.isArray(p?.events) ? p.events : []).forEach(ev => {
               if (String(ev?.date || '').startsWith(ym)) petSum += (Number(ev.cost) || 0);
             });
           });
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
         const grand = billsSum + vehSum + petSum;
         const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
@@ -90,35 +90,35 @@
               });
             });
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
         let billsCount = 0, billsTotal = 0;
         try {
-          const bList = JSON.parse(localStorage.getItem('cal_bills_v1') || '[]');
+          const bList = JSON.parse(window.OmniStore.get('cal_bills_v1') || '[]');
           bList.forEach(b => {
             if (b && !b.paid && keySet.has(b.due)) { billsCount++; billsTotal += (Number(b.amount) || 0); }
           });
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
         let vehDue = 0;
         try {
-          const vList = JSON.parse(localStorage.getItem('cal_vehicles_v1') || '[]');
+          const vList = JSON.parse(window.OmniStore.get('cal_vehicles_v1') || '[]');
           vList.forEach(v => {
             ['prtDate', 'permisoDate', 'soapDate', 'oilDate'].forEach(f => {
               if (v && keySet.has(v[f])) vehDue++;
             });
           });
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
         let petDue = 0;
         try {
-          const pList = JSON.parse(localStorage.getItem('cal_pets_v1') || '[]');
+          const pList = JSON.parse(window.OmniStore.get('cal_pets_v1') || '[]');
           pList.forEach(p => {
             (Array.isArray(p?.events) ? p.events : []).forEach(ev => {
               if (ev && !ev.done && keySet.has(ev.date)) petDue++;
             });
           });
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
         return { shifts, notes, bdays, billsCount, billsTotal, vehDue, petDue, from: keys[0], to: keys[6] };
       }
@@ -136,8 +136,8 @@
       };
 
       window.toggleWeeklySummarySetting = function () {
-        const cur = localStorage.getItem(WEEKLY_SUMMARY_KEY) !== '0';
-        try { localStorage.setItem(WEEKLY_SUMMARY_KEY, cur ? '0' : '1'); } catch (_) {}
+        const cur = window.OmniStore.get(WEEKLY_SUMMARY_KEY) !== '0';
+        try { window.OmniStore.set(WEEKLY_SUMMARY_KEY, cur ? '0' : '1'); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
         window.refreshV117SettingsUI();
         if (typeof window.syncAllUpcomingNativeAlarms === 'function') window.syncAllUpcomingNativeAlarms({ silent: true });
         if (typeof showToast === 'function') {
@@ -164,7 +164,7 @@
           <div class="space-y-2">
             ${rows.map(r => `
               <div class="ot-v117-row">
-                <span class="text-xs font-bold">${r.icon} ${r.label}</span>
+                <span class="text-xs font-bold">${r.icon} ${typeof escapeHtml === 'function' ? escapeHtml(r.label) : r.label}</span>
                 <span class="text-xs font-black ${r.cls}">${r.val}</span>
               </div>
             `).join('')}
@@ -199,27 +199,27 @@
             if (sh) shiftTxt = `${sh.shiftType || sh.title || 'Turno'}${sh.time ? ' · ' + sh.time : ''}`;
             const nt = arr.find(n => n && !n.isShift && !n.isHiddenCounter);
             if (nt) reminderTxt = nt.title || nt.text || 'Nota hoy';
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
           let nextBillTxt = 'Sin cuentas próximas';
           try {
-            const bList = JSON.parse(localStorage.getItem('cal_bills_v1') || '[]')
+            const bList = JSON.parse(window.OmniStore.get('cal_bills_v1') || '[]')
               .filter(b => b && !b.paid && b.due)
               .sort((a, b) => String(a.due).localeCompare(String(b.due)));
             if (bList.length > 0) {
               const b = bList[0];
               nextBillTxt = `${b.name || 'Cuenta'} · ${fmtCLP(b.amount)} (${b.due.slice(5)})`;
             }
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
           if (reminderTxt === 'Todo al día') {
             try {
-              const pList = JSON.parse(localStorage.getItem('cal_pets_v1') || '[]');
+              const pList = JSON.parse(window.OmniStore.get('cal_pets_v1') || '[]');
               for (const p of pList) {
                 const ev = (Array.isArray(p?.events) ? p.events : []).find(e => e && !e.done && e.date && e.date >= todayIso);
                 if (ev) { reminderTxt = `${p.name}: ${ev.title} (${ev.date.slice(5)})`; break; }
               }
-            } catch (_) {}
+            } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
           }
 
           let birthdayTxt = '';
@@ -227,7 +227,7 @@
             const arrToday = (typeof dayDataMap === 'object' && dayDataMap && Array.isArray(dayDataMap[todayIso])) ? dayDataMap[todayIso] : [];
             const bd = arrToday.find(n => n && n.isBirthday);
             if (bd) birthdayTxt = '🎂 Cumpleaños de ' + (bd.title || bd.text || 'Hoy');
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
           let healthTxt = '';
           try {
@@ -241,11 +241,11 @@
               if (medToday) hParts.push('💊 ' + (medToday.name || 'Medicamento') + ' ' + (medToday.times[0] || ''));
             }
             if (hParts.length > 0) healthTxt = hParts.join(' · ');
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
           let vehicleTxt = '';
           try {
-            const vList = JSON.parse(localStorage.getItem('cal_vehicles_v1') || '[]');
+            const vList = JSON.parse(window.OmniStore.get('cal_vehicles_v1') || '[]');
             const vLabels = { prtDate: 'Rev. Técnica', permisoDate: 'Permiso Circ.', soapDate: 'SOAP', oilDate: 'Aceite' };
             const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
             let bestVeh = null;
@@ -263,7 +263,7 @@
               const when = bestVeh.diff < 0 ? 'Vencido' : (bestVeh.diff === 0 ? 'Hoy' : `En ${bestVeh.diff}d`);
               vehicleTxt = `🚗 ${bestVeh.label} · ${bestVeh.name} (${when})`;
             }
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
 
           const payload = {
             todayLabel,
@@ -278,7 +278,7 @@
           window.OmniTaskNative.updateWidgetData(JSON.stringify(payload));
 
           if (typeof window.OmniTaskNative.updateBabyWidgetData === 'function') {
-            const bt = JSON.parse(localStorage.getItem('baby_tracker_multi_v1') || '{}');
+            const bt = JSON.parse(window.OmniStore.get('baby_tracker_multi_v1') || '{}');
             const babies = Array.isArray(bt.babies) ? bt.babies : [];
             const summarizeBaby = (b, idx) => {
               let bName = (b.profile && b.profile.name && b.profile.name.trim()) ? b.profile.name.trim() : `Bebé ${idx + 1}`;
@@ -320,14 +320,14 @@
               babies: babySummaries
             })));
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
       };
 
       window.consumeBabyWidgetPendingActions = function (rawJson) {
         try {
           const actions = typeof rawJson === 'string' ? JSON.parse(rawJson || '[]') : (Array.isArray(rawJson) ? rawJson : []);
           if (!Array.isArray(actions) || actions.length === 0) return;
-          const store = JSON.parse(localStorage.getItem('baby_tracker_multi_v1') || '{}');
+          const store = JSON.parse(window.OmniStore.get('baby_tracker_multi_v1') || '{}');
           if (!Array.isArray(store.babies) || store.babies.length === 0) return;
           const nowTs = Date.now();
           let changed = false;
@@ -397,7 +397,7 @@
               if (tb) tb.updatedAt = nowTs;
             }
             store.lastUpdatedAt = nowTs;
-            localStorage.setItem('baby_tracker_multi_v1', JSON.stringify(store));
+            window.OmniStore.set('baby_tracker_multi_v1', JSON.stringify(store));
             if (typeof window.setBabyTrackerState === 'function') window.setBabyTrackerState(store);
             if (typeof window.renderBabyTrackerView === 'function') window.renderBabyTrackerView();
           }
@@ -405,7 +405,7 @@
             window.OmniTaskNative.clearBabyWidgetPendingActions();
           }
           if (typeof window.syncOmniTaskWidgetData === 'function') setTimeout(window.syncOmniTaskWidgetData, 80);
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
       };
 
       window.handleOmniTaskWidgetAction = function (action) {
@@ -415,6 +415,14 @@
             if (typeof switchView === 'function') switchView('baby');
             if (typeof openPremiumPaywall === 'function') openPremiumPaywall('baby');
           }, 250);
+          return;
+        }
+        if (action === 'open_tab_meds' || action === 'open_tab_fitness') {
+          window._otPendingWidgetAction = null;
+          const targetTab = action === 'open_tab_meds' ? 'meds' : 'fitness';
+          setTimeout(() => {
+            if (typeof switchView === 'function') switchView(targetTab);
+          }, 200);
           return;
         }
         if (action === 'open_baby') {
@@ -433,12 +441,12 @@
             if (typeof switchView === 'function') switchView('month');
             if (typeof selectedDate !== 'undefined') selectedDate = new Date();
             if (typeof openDayDetailModal === 'function') openDayDetailModal();
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
         }
       };
 
       window.refreshV117SettingsUI = function () {
-        const wsOn = localStorage.getItem(WEEKLY_SUMMARY_KEY) !== '0';
+        const wsOn = window.OmniStore.get(WEEKLY_SUMMARY_KEY) !== '0';
         const wsSw = document.getElementById('ot-weekly-summary-toggle');
         if (wsSw) { wsSw.classList.toggle('on', wsOn); wsSw.setAttribute('aria-checked', String(wsOn)); }
       };
@@ -456,7 +464,7 @@
             const p = new URLSearchParams(window.location.search);
             const queued = window._otPendingWidgetAction || p.get('action');
             if (queued === 'quick_note') window.handleOmniTaskWidgetAction('quick_note');
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('12-profiles-health.js', _err); }
         }, 900);
       });
     })();

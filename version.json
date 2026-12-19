@@ -1,5 +1,6 @@
 {
-  "version": "1.3.3",
-  "notes": "Arquitectura modular v1.1.177: versión en Ajustes actualizada y contrastes en tema claro para barras de perfiles, Mascotas y nube superior.",
-  "playStoreUrl": "https://play.google.com/store/apps/details?id=cl.vorax2009.micalendario"
+  "version": "1.4.3",
+  "notes": "OmniTask v1.4.3: Perfiles unificados con vista de lista y formulario, App Link e invitaciones de un solo uso con vista previa oficial, y candado anti-reinstalación fail-closed con hora de servidor.",
+  "playStoreUrl": "https://play.google.com/store/apps/details?id=cl.vorax2009.micalendario",
+  "rewardedVideosPaused": true
 }

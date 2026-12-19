@@ -11,7 +11,7 @@
 
       function loadShiftsCloudConfig() {
         try {
-          const raw = JSON.parse(localStorage.getItem(SHIFTS_CLOUD_KEY) || 'null');
+          const raw = JSON.parse(window.OmniStore.get(SHIFTS_CLOUD_KEY) || 'null');
           if (raw && typeof raw === 'object') {
             shiftsCloudConfig = {
               enabled: !!raw.enabled,
@@ -19,12 +19,12 @@
               deviceName: String(raw.deviceName || '').trim()
             };
           }
-        } catch (e) {}
+        } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('06-shifts-sync.js', e); }
       }
 
       function saveShiftsCloudConfigState(cfg) {
         shiftsCloudConfig = cfg;
-        try { localStorage.setItem(SHIFTS_CLOUD_KEY, JSON.stringify(cfg)); } catch (e) {}
+        try { window.OmniStore.set(SHIFTS_CLOUD_KEY, JSON.stringify(cfg)); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('06-shifts-sync.js', e); }
         updateShiftsCloudUI();
       }
 
@@ -79,7 +79,7 @@
             try {
               const b64 = btoa(unescape(encodeURIComponent(JSON.stringify({ r: shiftsCloudConfig.roomCode }))));
               genCode.value = 'TSYNC-' + b64;
-            } catch (e) {}
+            } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('06-shifts-sync.js', e); }
           }
         }
       }
@@ -174,11 +174,11 @@
                   const tStr = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                   updateShiftsCloudUI('online', `✔ Turnos actualizados en vivo (${tStr}) por ${remote.updatedBy || 'otro celular'}.`);
                 }
-              } catch (e) {}
+              } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('06-shifts-sync.js', e); }
             };
             shiftsEventSource.addEventListener('put', onEv);
             shiftsEventSource.addEventListener('patch', onEv);
-          } catch (e) {}
+          } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('06-shifts-sync.js', e); }
         }
         shiftsPollInterval = setInterval(() => {
           if (document.visibilityState === 'visible') performShiftsCloudSync(false);
@@ -186,7 +186,7 @@
       }
 
       function stopShiftsCloudListener() {
-        if (shiftsEventSource) { try { shiftsEventSource.close(); } catch (e) {} shiftsEventSource = null; }
+        if (shiftsEventSource) { try { shiftsEventSource.close(); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('06-shifts-sync.js', e); } shiftsEventSource = null; }
         if (shiftsPollInterval) { clearInterval(shiftsPollInterval); shiftsPollInterval = null; }
       }
 
@@ -251,7 +251,7 @@
         const endpoint = getShiftsEndpoint();
         stopShiftsCloudListener();
         if (endpoint) {
-          try { await fetch(endpoint, { method: 'DELETE' }); } catch (e) {}
+          try { await fetch(endpoint, { method: 'DELETE' }); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('06-shifts-sync.js', e); }
         }
         saveShiftsCloudConfigState({ enabled: false, roomCode: '', deviceName: shiftsCloudConfig.deviceName || '' });
         const rIn = document.getElementById('shiftsCloudSyncRoomCode');

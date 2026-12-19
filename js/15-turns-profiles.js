@@ -3,24 +3,25 @@
 
       function loadShiftProfilesStore() {
         try {
-          const raw = localStorage.getItem(SP_KEY);
+          const raw = window.OmniStore.get(SP_KEY);
           if (raw) {
             const p = JSON.parse(raw);
-            if (p && Array.isArray(p.profiles) && p.profiles.length > 0) {
+            if (p && Array.isArray(p.profiles)) {
               if (!p.deletedIds || typeof p.deletedIds !== 'object') p.deletedIds = {};
-              if (!p.profiles.some(x => x.id === p.activeProfileId)) p.activeProfileId = p.profiles[0].id;
+              if (p.profiles.length > 0 && !p.profiles.some(x => x.id === p.activeProfileId)) p.activeProfileId = p.profiles[0].id;
+              if (p.profiles.length === 0) p.activeProfileId = '';
               return p;
             }
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('15-turns-profiles.js', _err); }
         return {
-          activeProfileId: 'sp_1',
-          profiles: [{ id: 'sp_1', name: 'Mis Turnos', emoji: '🕒', updatedAt: Date.now() }],
+          activeProfileId: '',
+          profiles: [],
           deletedIds: {}
         };
       }
       function saveShiftProfilesStore(s) {
-        try { localStorage.setItem(SP_KEY, JSON.stringify(s)); } catch (_) {}
+        try { window.OmniStore.set(SP_KEY, JSON.stringify(s)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('15-turns-profiles.js', _err); }
       }
 
       window.getActiveShiftProfileId = function () {
@@ -36,16 +37,38 @@
       };
 
       window.getShiftProfilesList = function () {
-        return loadShiftProfilesStore().profiles || [];
+        const list = loadShiftProfilesStore().profiles || [];
+        try {
+          const rawMp = window.OmniStore.get('omnitask_master_profiles_v1');
+          const mp = rawMp ? JSON.parse(rawMp) : null;
+          if (mp && Array.isArray(mp.profiles)) {
+            const disabledTurnIds = new Set();
+            mp.profiles.forEach(m => {
+              if (m && m.enabledModules && m.enabledModules.turns === false && m.links && m.links.turnsId) {
+                disabledTurnIds.add(m.links.turnsId);
+              }
+            });
+            if (disabledTurnIds.size > 0) {
+              return list.filter(p => p && !disabledTurnIds.has(p.id));
+            }
+          }
+        } catch (_err) {
+          if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('15-turns-profiles.js', _err);
+        }
+        return list;
       };
       window.hasCreatedShiftProfile = hasCreatedShiftProfile;
       function hasCreatedShiftProfile() {
-        try { if (localStorage.getItem(SP_KEY)) return true; } catch (_) {}
+        const listNow = window.getShiftProfilesList ? window.getShiftProfilesList() : (loadShiftProfilesStore().profiles || []);
+        if (Array.isArray(listNow) && listNow.length > 0) return true;
+        try {
+          if (window.OmniStore.get('omnitask_master_profiles_v1')) return false;
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('15-turns-profiles.js', _err); }
         try {
           if (typeof dayDataMap === 'object' && dayDataMap) {
             return Object.values(dayDataMap).some(arr => Array.isArray(arr) && arr.some(n => n && n.isShift));
           }
-        } catch (_) {}
+        } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('15-turns-profiles.js', _err); }
         return false;
       }
 
@@ -59,7 +82,7 @@
             desc: 'Organiza tus turnos, ciclos rotativos, horarios y estadísticas por persona.',
             btnText: '+ Crear perfil de Turnos',
             btnClass: 'bg-purple-600 hover:bg-purple-500',
-            onclick: 'openShiftProfileModal(true)'
+            onclick: 'openMasterProfileModal(false)'
           });
         }
         if (needGate) return;
@@ -67,16 +90,30 @@
         const bar = document.getElementById('turns-profiles-bar');
         const active = s.profiles.find(p => p.id === s.activeProfileId) || s.profiles[0];
         if (bar) {
-          if (s.profiles.length <= 1) {
+          if (s.profiles.length === 0) {
             bar.innerHTML = '';
             bar.classList.add('hidden');
           } else {
-            bar.classList.remove('hidden');
-            bar.innerHTML = s.profiles.map(p => `
-              <button type="button" onclick="selectShiftProfile(${jsArg(p.id)})" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all active:scale-95 ${p.id === active.id ? 'bg-purple-600 text-white shadow' : 'bg-[#1e2733] text-slate-300 border border-slate-700/60'}">
-                ${(p.avatarId && p.avatarId !== 'emoji' && window.getOmniTaskAvatarHtml) ? window.getOmniTaskAvatarHtml(p.avatarId, escapeHtml(p.emoji || '🕒'), 18) : `<span>${escapeHtml(p.emoji || '🕒')}</span>`}<span>${escapeHtml(p.name || 'Turnos')}</span>
-              </button>`).join('') + `
-              <button type="button" onclick="openShiftProfileModal(false)" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-900/80 text-purple-300 border border-purple-500/40 active:scale-95 ml-auto shrink-0">+ Otra persona</button>`;
+            const hasCloudProfile = s.profiles.some(p => p && p.isCloudShared);
+            const pillsHtml = s.profiles.map(p => `
+              <button type="button" data-action="selectShiftProfile" data-arg="${escapeHtml(p.id)}" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap flex items-center gap-1.5 transition-all active:scale-95 ${p.id === active.id ? 'bg-purple-600 text-white shadow' : 'bg-[#1e2733] text-slate-300 border border-slate-700/60'}">
+                ${(p.avatarId && p.avatarId !== 'emoji' && window.getOmniTaskAvatarHtml) ? window.getOmniTaskAvatarHtml(p.avatarId, escapeHtml(p.emoji || '🕒'), 18) : `<span>${escapeHtml(p.emoji || '🕒')}</span>`}<span>${escapeHtml(p.name || 'Turnos')}</span>${p.isCloudShared ? `<i class="fa-solid fa-cloud text-[11px] text-sky-200/90 shrink-0" title="Compartido desde la nube" aria-label="Compartido desde la nube"></i>` : ''}
+              </button>`).join('');
+            const activeAv = (active.avatarId && active.avatarId !== 'emoji' && window.getOmniTaskAvatarHtml) ? window.getOmniTaskAvatarHtml(active.avatarId, escapeHtml(active.emoji || '🕒'), 18) : `<span>${escapeHtml(active.emoji || '🕒')}</span>`;
+            if (typeof window.otRenderCollapsibleProfileBar === 'function') {
+              window.otRenderCollapsibleProfileBar(bar, {
+                activeName: active.name || 'Mis Turnos',
+                activeAvatarHtml: activeAv,
+                count: s.profiles.length,
+                hideWhenSingle: !hasCloudProfile,
+                defaultExpanded: true,
+                pillsHtml,
+                rerender: window.renderShiftProfilesBar
+              });
+            } else {
+              bar.classList.remove('hidden');
+              bar.innerHTML = pillsHtml;
+            }
           }
         }
         const eEl = document.getElementById('turns-active-emoji');
@@ -168,7 +205,7 @@
           s.deletedIds[active.id] = Date.now();
           s.profiles = s.profiles.filter(p => p.id !== active.id);
           if (s.profiles.length === 0) {
-            try { localStorage.removeItem(SP_KEY); } catch (_) {}
+            try { window.OmniStore.remove(SP_KEY); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('15-turns-profiles.js', _err); }
           } else {
             s.activeProfileId = s.profiles[0].id;
             saveShiftProfilesStore(s);
@@ -182,7 +219,7 @@
               });
               if (typeof saveToLocalStorage === 'function') saveToLocalStorage();
             }
-          } catch (_) {}
+          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('15-turns-profiles.js', _err); }
           if (typeof renderTurnsView === 'function') renderTurnsView();
           if (typeof renderAll === 'function') renderAll();
           if (typeof window.scheduleHubSyncDebounced === 'function') window.scheduleHubSyncDebounced();
