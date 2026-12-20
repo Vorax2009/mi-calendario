@@ -1,6 +1,6 @@
 // Verificador automático de nuevas actualizaciones en Play Store (vía version.json en GitHub Pages)
     (function () {
-      const OMNITASK_APP_VERSION = '1.4.3';
+      const OMNITASK_APP_VERSION = '1.4.4';
       window.OMNITASK_APP_VERSION = OMNITASK_APP_VERSION;
       const VERSION_CHECK_URL = 'https://vorax2009.github.io/mi-calendario/version.json';
       const PLAY_STORE_WEB_URL = 'https://play.google.com/store/apps/details?id=cl.vorax2009.micalendario';
@@ -26,7 +26,7 @@
         wrap.innerHTML = `
           <div style="width:100%;max-width:360px;background:#0f172a;border:1px solid rgba(56,189,248,0.35);border-radius:18px;padding:20px;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,0.6);font-family:Inter,system-ui,sans-serif;">
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-              <img src="./omnitask-icon-192.png" alt="OmniTask" style="width:44px;height:44px;border-radius:10px;object-fit:cover;">
+              <img src="./omnitask-icon-192.png" alt="OmniTask" loading="lazy" decoding="async" style="width:44px;height:44px;border-radius:10px;object-fit:cover;">
               <div>
                 <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#38bdf8;">Actualización disponible</div>
                 <div style="font-size:17px;font-weight:800;color:#ffffff;">OmniTask v${String(remoteVersion).replace(/[<>&"]/g, '')}</div>
@@ -60,7 +60,7 @@
       async function checkOmniTaskUpdate() {
         try {
           if (!navigator.onLine) return;
-          const res = await fetch(VERSION_CHECK_URL + '?t=' + Date.now(), { cache: 'no-store' });
+          const res = await (typeof window.otFetchWithTimeout === 'function' ? window.otFetchWithTimeout(VERSION_CHECK_URL + '?t=' + Date.now(), { cache: 'no-store' }, 8000) : fetch(VERSION_CHECK_URL + '?t=' + Date.now(), { cache: 'no-store' }));
           if (!res.ok) return;
           const data = await res.json();
           if (!data) return;

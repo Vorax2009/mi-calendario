@@ -382,9 +382,10 @@
 
     modal = document.createElement('div');
     modal.id = 'master-profile-modal';
-    modal.className = 'hidden fixed inset-0 z-[96] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4';
+    modal.className = 'hidden fixed inset-0 z-[90] bg-slate-950/80 flex items-center justify-center p-4';
+    modal.style.cssText = 'z-index: 960; background: rgba(2, 6, 23, 0.86); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);';
     modal.innerHTML = `
-      <div class="w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-2xl bg-[#16181e] border border-slate-700/70 shadow-2xl p-5 space-y-4">
+      <div class="w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-2xl bg-[#1e293b] border border-slate-700/70 shadow-2xl p-5 space-y-4" style="background: #16181e; border: 1px solid rgba(51, 65, 85, 0.85);">
         <div class="flex items-center justify-between">
           <div>
             <h3 id="mp-modal-title" class="text-base font-black text-white">Perfiles</h3>
@@ -553,9 +554,14 @@
     if (links.healthId) {
       const hp = readJSON(HEALTH_KEY, null);
       if (hp && Array.isArray(hp.patients)) {
+        hp.deletedIds = (hp.deletedIds && typeof hp.deletedIds === 'object') ? hp.deletedIds : {};
+        hp.deletedIds[links.healthId] = Date.now();
         hp.patients = hp.patients.filter(p => p && p.id !== links.healthId);
         if (hp.activePatientId === links.healthId) hp.activePatientId = (hp.patients[0] && hp.patients[0].id) || '';
         writeJSON(HEALTH_KEY, hp);
+      }
+      if (typeof window.purgeHealthDataForPatientIds === 'function') {
+        window.purgeHealthDataForPatientIds([links.healthId]);
       }
     }
     // 5. Fitness
@@ -737,28 +743,28 @@
     if (formBox) formBox.classList.add('hidden');
     if (listBox) {
       listBox.innerHTML =
-        `<div class="space-y-1.5">` +
+        `<div class="space-y-1">` +
           store.profiles.map(pr => {
             const isAct = pr.id === store.activeId;
             const avHtml = (pr.avatarId && pr.avatarId !== 'emoji' && typeof window.getOmniTaskAvatarHtml === 'function')
-              ? window.getOmniTaskAvatarHtml(pr.avatarId, pr.emoji || '🧑', 28)
-              : `<span class="text-xl leading-none">${safeEsc(pr.emoji || '🧑')}</span>`;
+              ? window.getOmniTaskAvatarHtml(pr.avatarId, pr.emoji || '🧑', 22)
+              : `<span class="text-sm leading-none">${safeEsc(pr.emoji || '🧑')}</span>`;
             const mods = pr.enabledModules || { turns: true, bills: true, vehicles: true, health: true, fitness: true };
             const activeCount = ['turns', 'bills', 'vehicles', 'health', 'fitness'].filter(k => mods[k] !== false).length;
-            const sub = isAct ? `Activo · ${activeCount} menús` : `${activeCount} menús`;
-            return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border transition ${isAct ? 'bg-sky-500/15 border-sky-400/70' : 'bg-slate-900 border-slate-700/80'}">` +
-              `<button type="button" data-mp-select="${safeEsc(pr.id)}" class="flex items-center gap-2.5 flex-1 min-w-0 text-left">` +
-                `<span class="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center bg-slate-800 shrink-0">${avHtml}</span>` +
-                `<span class="min-w-0 flex-1">` +
-                  `<span class="block text-sm font-extrabold text-white truncate">${safeEsc(pr.name)}</span>` +
-                  `<span class="block text-[11px] font-semibold ${isAct ? 'text-sky-300' : 'text-slate-400'}">${safeEsc(sub)}</span>` +
+            return `<div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border transition ${isAct ? 'bg-sky-500/15 border-sky-400/70' : 'bg-slate-900 border-slate-700/80'}">` +
+              `<button type="button" data-mp-select="${safeEsc(pr.id)}" class="flex items-center gap-2 flex-1 min-w-0 text-left">` +
+                `<span class="w-6 h-6 rounded-full overflow-hidden flex items-center justify-center bg-slate-800 shrink-0">${avHtml}</span>` +
+                `<span class="min-w-0 flex-1 flex items-center gap-1.5">` +
+                  `<span class="text-xs font-extrabold text-white truncate">${safeEsc(pr.name)}</span>` +
+                  `${isAct ? '<span class="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" title="Activo"></span>' : ''}` +
+                  `<span class="text-[11px] font-semibold ${isAct ? 'text-sky-300' : 'text-slate-400'} shrink-0">· ${activeCount}</span>` +
                 `</span>` +
               `</button>` +
-              `<button type="button" data-mp-edit="${safeEsc(pr.id)}" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70 text-[11px] font-bold shrink-0" title="Editar perfil" aria-label="Editar ${safeEsc(pr.name)}"><i class="fa-solid fa-pen mr-1"></i>Editar</button>` +
+              `<button type="button" data-mp-edit="${safeEsc(pr.id)}" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/70 flex items-center justify-center shrink-0" title="Editar perfil" aria-label="Editar ${safeEsc(pr.name)}"><i class="fa-solid fa-pen text-[11px]"></i></button>` +
             `</div>`;
           }).join('') +
         `</div>` +
-        `<button type="button" data-mp-new="1" class="w-full mt-2 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow active:scale-95 transition">+ Nuevo Perfil</button>`;
+        `<button type="button" data-mp-new="1" class="w-full mt-2 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow active:scale-95 transition">+ Nuevo Perfil</button>`;
       listBox.classList.remove('hidden');
     }
   }

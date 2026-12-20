@@ -542,7 +542,7 @@
                   </div>
                 </div>
 
-                <div class="relative h-56 w-full bg-slate-950/60 rounded-xl border border-slate-800/80 p-2 overflow-x-auto overflow-y-hidden">
+                <div data-bt-growth-box class="relative h-56 w-full rounded-xl p-2 overflow-x-auto overflow-y-hidden" style="min-height: 224px; background: ${(typeof appTheme !== 'undefined' && appTheme === 'light') ? 'rgba(255, 255, 255, 0.90)' : 'rgba(15, 23, 42, 0.86)'}; border: 1px solid ${(typeof appTheme !== 'undefined' && appTheme === 'light') ? 'rgba(148, 163, 184, 0.55)' : 'rgba(51, 65, 85, 0.85)'};">
                   <canvas id="btGrowthCanvas"></canvas>
                 </div>
 
@@ -559,9 +559,14 @@
                           </div>
                           <p class="text-[11px] text-slate-200 font-semibold mt-1">⚖️ ${escapeHtml(g.weight)} kg · 📏 ${escapeHtml(g.height)} cm · 🧠 ${escapeHtml(g.head)} cm</p>
                         </div>
-                        <button type="button" data-bt-del-growth="${escapeHtml(g.id)}" class="p-1.5 text-slate-500 hover:text-red-400 shrink-0" title="Eliminar medición">
-                          <i class="fa-solid fa-trash-can"></i>
-                        </button>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <button type="button" data-bt-edit-growth="${escapeHtml(g.id)}" class="w-8 h-8 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 flex items-center justify-center active:scale-95" style="width: 32px; height: 32px; background: rgba(14, 165, 233, 0.16); border: 1px solid rgba(56, 189, 248, 0.35);" title="Editar medición" aria-label="Editar medición">
+                            <i class="fa-solid fa-pen text-[11px]"></i>
+                          </button>
+                          <button type="button" data-bt-del-growth="${escapeHtml(g.id)}" class="w-8 h-8 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/25 text-rose-300 flex items-center justify-center active:scale-95" style="width: 32px; height: 32px; background: rgba(244, 63, 94, 0.14); border: 1px solid rgba(251, 113, 133, 0.32);" title="Eliminar medición" aria-label="Eliminar medición">
+                            <i class="fa-solid fa-trash-can text-[11px]"></i>
+                          </button>
+                        </div>
                       </div>
                     `;
                   }).join('')}

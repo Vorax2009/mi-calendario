@@ -21,7 +21,7 @@
 
         let billsSum = 0;
         try {
-          const bList = Array.isArray(billsListOpt) ? billsListOpt : JSON.parse(window.OmniStore.get('cal_bills_v1') || '[]');
+          const bList = Array.isArray(billsListOpt) ? billsListOpt : window.otSafeParseJSON(window.OmniStore.get('cal_bills_v1'), []);
           const monthBills = bList.filter(b => b && String(b.due || '').startsWith(ym));
           const sourceBills = monthBills.length > 0 ? monthBills : bList;
           billsSum = sourceBills.reduce((s, b) => s + (Number(b.amount) || 0), 0);
@@ -29,7 +29,7 @@
 
         let vehSum = 0;
         try {
-          const vList = JSON.parse(window.OmniStore.get('cal_vehicles_v1') || '[]');
+          const vList = window.otSafeParseJSON(window.OmniStore.get('cal_vehicles_v1'), []);
           vList.forEach(v => {
             (Array.isArray(v?.history) ? v.history : []).forEach(h => {
               const dt = String(h?.completedDate || h?.dueDate || '');
@@ -40,7 +40,7 @@
 
         let petSum = 0;
         try {
-          const pList = JSON.parse(window.OmniStore.get('cal_pets_v1') || '[]');
+          const pList = window.otSafeParseJSON(window.OmniStore.get('cal_pets_v1'), []);
           pList.forEach(p => {
             (Array.isArray(p?.events) ? p.events : []).forEach(ev => {
               if (String(ev?.date || '').startsWith(ym)) petSum += (Number(ev.cost) || 0);
@@ -94,7 +94,7 @@
 
         let billsCount = 0, billsTotal = 0;
         try {
-          const bList = JSON.parse(window.OmniStore.get('cal_bills_v1') || '[]');
+          const bList = window.otSafeParseJSON(window.OmniStore.get('cal_bills_v1'), []);
           bList.forEach(b => {
             if (b && !b.paid && keySet.has(b.due)) { billsCount++; billsTotal += (Number(b.amount) || 0); }
           });
@@ -102,7 +102,7 @@
 
         let vehDue = 0;
         try {
-          const vList = JSON.parse(window.OmniStore.get('cal_vehicles_v1') || '[]');
+          const vList = window.otSafeParseJSON(window.OmniStore.get('cal_vehicles_v1'), []);
           vList.forEach(v => {
             ['prtDate', 'permisoDate', 'soapDate', 'oilDate'].forEach(f => {
               if (v && keySet.has(v[f])) vehDue++;
@@ -112,7 +112,7 @@
 
         let petDue = 0;
         try {
-          const pList = JSON.parse(window.OmniStore.get('cal_pets_v1') || '[]');
+          const pList = window.otSafeParseJSON(window.OmniStore.get('cal_pets_v1'), []);
           pList.forEach(p => {
             (Array.isArray(p?.events) ? p.events : []).forEach(ev => {
               if (ev && !ev.done && keySet.has(ev.date)) petDue++;
@@ -145,7 +145,8 @@
         }
       };
 
-      window.openWeeklySummaryModal = function () {
+      window.openWeeklySummaryModal = async function () {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('ot-weekly-summary-modal');
         if (typeof closeSettingsModal === 'function') closeSettingsModal();
         const m = document.getElementById('ot-weekly-summary-modal');
         const body = document.getElementById('ot-weekly-summary-body');
@@ -203,7 +204,7 @@
 
           let nextBillTxt = 'Sin cuentas próximas';
           try {
-            const bList = JSON.parse(window.OmniStore.get('cal_bills_v1') || '[]')
+            const bList = window.otSafeParseJSON(window.OmniStore.get('cal_bills_v1'), [])
               .filter(b => b && !b.paid && b.due)
               .sort((a, b) => String(a.due).localeCompare(String(b.due)));
             if (bList.length > 0) {
@@ -214,7 +215,7 @@
 
           if (reminderTxt === 'Todo al día') {
             try {
-              const pList = JSON.parse(window.OmniStore.get('cal_pets_v1') || '[]');
+              const pList = window.otSafeParseJSON(window.OmniStore.get('cal_pets_v1'), []);
               for (const p of pList) {
                 const ev = (Array.isArray(p?.events) ? p.events : []).find(e => e && !e.done && e.date && e.date >= todayIso);
                 if (ev) { reminderTxt = `${p.name}: ${ev.title} (${ev.date.slice(5)})`; break; }
@@ -245,7 +246,7 @@
 
           let vehicleTxt = '';
           try {
-            const vList = JSON.parse(window.OmniStore.get('cal_vehicles_v1') || '[]');
+            const vList = window.otSafeParseJSON(window.OmniStore.get('cal_vehicles_v1'), []);
             const vLabels = { prtDate: 'Rev. Técnica', permisoDate: 'Permiso Circ.', soapDate: 'SOAP', oilDate: 'Aceite' };
             const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
             let bestVeh = null;
@@ -278,7 +279,7 @@
           window.OmniTaskNative.updateWidgetData(JSON.stringify(payload));
 
           if (typeof window.OmniTaskNative.updateBabyWidgetData === 'function') {
-            const bt = JSON.parse(window.OmniStore.get('baby_tracker_multi_v1') || '{}');
+            const bt = window.otSafeParseJSON(window.OmniStore.get('baby_tracker_multi_v1'), {});
             const babies = Array.isArray(bt.babies) ? bt.babies : [];
             const summarizeBaby = (b, idx) => {
               let bName = (b.profile && b.profile.name && b.profile.name.trim()) ? b.profile.name.trim() : `Bebé ${idx + 1}`;
@@ -327,7 +328,7 @@
         try {
           const actions = typeof rawJson === 'string' ? JSON.parse(rawJson || '[]') : (Array.isArray(rawJson) ? rawJson : []);
           if (!Array.isArray(actions) || actions.length === 0) return;
-          const store = JSON.parse(window.OmniStore.get('baby_tracker_multi_v1') || '{}');
+          const store = window.otSafeParseJSON(window.OmniStore.get('baby_tracker_multi_v1'), {});
           if (!Array.isArray(store.babies) || store.babies.length === 0) return;
           const nowTs = Date.now();
           let changed = false;

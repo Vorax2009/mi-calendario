@@ -2,7 +2,7 @@
  * Cargador reutilizable de modales bajo demanda (ES Module - Paso 3).
  * Garantiza montaje único, deduplicación de llamadas concurrentes y manejo seguro de errores.
  */
-export function createModalLoader(getDoc = () => (typeof document !== 'undefined' ? document : null), onError = null) {
+export function createModalLoader(getDoc = () => (typeof document !== 'undefined' ? document : null), onError = null, getLoaders = null) {
   const inFlight = new Map();
 
   return async function ensureModal(modalId, loader, onMount) {
@@ -19,8 +19,12 @@ export function createModalLoader(getDoc = () => (typeof document !== 'undefined
 
     const promise = (async () => {
       try {
-        if (typeof loader !== 'function') return null;
-        const html = await loader();
+        const loaders = typeof getLoaders === 'function' ? getLoaders() : getLoaders;
+        const resolvedLoader = typeof loader === 'function'
+          ? loader
+          : (loaders && typeof loaders[modalId] === 'function' ? loaders[modalId] : null);
+        if (typeof resolvedLoader !== 'function') return null;
+        const html = await resolvedLoader();
         if (!html || typeof html !== 'string') return null;
 
         let el = doc.getElementById(modalId);

@@ -368,7 +368,8 @@
         }).join('');
       };
 
-      window.openBillModal = function (editId, preset = null) {
+      window.openBillModal = async function (editId, preset = null) {
+        if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('bill-modal');
         const m = document.getElementById('bill-modal');
         if (!m) return;
         const list = loadBills();
@@ -520,13 +521,6 @@
       };
 
       // ---- MASCOTAS ----
-      window.setWidgetPet = function (id) {
-        if (!id) return;
-        window.OmniStore.set('omnitask_widget_pet_id', id);
-        if (typeof window.syncOmniTaskSuiteWidgets === 'function') window.syncOmniTaskSuiteWidgets();
-        window.renderPetsView();
-        if (typeof showToast === 'function') showToast('Widget actualizado', 'Mascota fijada para el widget de Android.', 'fa-mobile-screen', 'text-teal-400');
-      };
       function parsePetWeightKg(raw) {
         const m = String(raw || '').replace(',', '.').match(/\d+(\.\d+)?/);
         if (!m) return null;
@@ -693,58 +687,52 @@
         const isSynced = petLiveRooms.length > 0;
         const isPetPending = !isSynced && petRooms.length > 0;
         const petSubTab = window._otPetSubTab === 'stats' ? 'stats' : 'events';
-        const widgetPetId = window.OmniStore.get('omnitask_widget_pet_id') || (list[0] && list[0].id) || '';
-        const isWidgetPet = pet.id === widgetPetId;
         const sorted = [...events].sort((a, b) => Number(!!a.done) - Number(!!b.done) || String(a.date || '').localeCompare(String(b.date || '')));
 
         setBoxHtml(`
-          <div class="bg-[#1e2733] border border-slate-700/60 rounded-2xl p-3.5 shadow-lg space-y-3">
-            <div class="flex items-start justify-between gap-2.5">
-              <div class="flex items-start gap-3 min-w-0 flex-1">
-                <div data-action="openPetProfileModal" data-arg="${escapeHtml(pet.id)}" title="Cambiar avatar o perfil" class="ot-hero-avatar-pet cursor-pointer active:scale-95 transition-transform" style="${(pet.avatarId && pet.avatarId !== 'emoji') ? 'padding:0;overflow:hidden;' : ''}">${(window.getOmniTaskHeroAvatarHtml && window.getOmniTaskHeroAvatarHtml(pet.avatarId, pet.emoji || '🐾')) || escapeHtml(pet.emoji || '🐾')}</div>
+          <div class="bg-[#1e2733] border border-slate-700/60 rounded-xl p-2 shadow-lg space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <div data-action="openPetProfileModal" data-arg="${escapeHtml(pet.id)}" title="Cambiar avatar o perfil" class="ot-hero-avatar-pet cursor-pointer active:scale-95 transition-transform shrink-0" style="width:40px;height:40px;border-radius:10px;font-size:1.1rem;${(pet.avatarId && pet.avatarId !== 'emoji') ? 'padding:0;overflow:hidden;' : ''}">${(window.getOmniTaskHeroAvatarHtml && window.getOmniTaskHeroAvatarHtml(pet.avatarId, pet.emoji || '🐾')) || escapeHtml(pet.emoji || '🐾')}</div>
                 <div class="min-w-0 flex-1">
-                  <h3 class="text-sm font-black text-slate-100 leading-tight truncate">${escapeHtml(pet.name)}</h3>
-                  <div class="mt-1 flex items-center gap-1 flex-wrap">
-                    <span class="${isSynced ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : (isPetPending ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-sky-500/20 text-sky-300 border border-sky-500/40')} font-bold px-2 py-0.5 rounded text-[11px]">${isSynced ? ('☁️ ' + escapeHtml(petLiveRooms.map(r => r.roomName || r.name).join(' · '))) : (isPetPending ? ('⏳ ' + escapeHtml(petRooms.map(r => r.roomName || r.name).join(' · ')) + ' (sin sincronizar)') : '📱 Solo en este celular')}</span>
-                    <button type="button" data-action="setWidgetPet" data-arg="${escapeHtml(pet.id)}" class="px-2 py-0.5 rounded text-[11px] font-bold border transition-all active:scale-95 ${isWidgetPet ? 'bg-teal-500/20 text-teal-300 border-teal-500/40' : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'}" title="Elegir mascota para el widget">${isWidgetPet ? '📲 En Widget' : '☆ Fijar Widget'}</button>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <h3 class="text-xs font-black text-slate-100 leading-tight truncate">${escapeHtml(pet.name)}</h3>
+                    <span class="${isSynced ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : (isPetPending ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-sky-500/20 text-sky-300 border border-sky-500/40')} font-bold px-1.5 py-0 rounded text-[11px]">${isSynced ? ('☁️ ' + escapeHtml(petLiveRooms.map(r => r.roomName || r.name).join(' · '))) : (isPetPending ? ('⏳ ' + escapeHtml(petRooms.map(r => r.roomName || r.name).join(' · '))) : '📱 Local')}</span>
                   </div>
-                  <p class="text-[11px] text-slate-300 font-semibold mt-1 truncate">${escapeHtml(pet.breed || 'Mascota')}</p>
                   ${(() => {
                     const nextEv = sorted.find(ev => !ev.done);
                     return nextEv
-                      ? `<div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-500/15 border border-teal-500/35 text-[11px] font-bold text-teal-200 max-w-full truncate"><span>💉 Próximo: ${escapeHtml(nextEv.title || 'Control')}</span>${nextEv.date ? `<span class="text-teal-300/80">(${escapeHtml(nextEv.date)})</span>` : ''}</div>`
-                      : `<p class="text-[11px] text-emerald-300 font-semibold mt-0.5">✅ Sin vacunas o controles pendientes</p>`;
+                      ? `<p class="text-[11px] font-bold text-teal-200 truncate">💉 ${escapeHtml(nextEv.title || 'Control')}${nextEv.date ? ` (${escapeHtml(nextEv.date)})` : ''}</p>`
+                      : `<p class="text-[11px] text-emerald-300 font-semibold truncate">${escapeHtml(pet.breed || 'Mascota')} · ✅ Al día</p>`;
                   })()}
                 </div>
               </div>
-              <div class="flex flex-col items-end gap-1.5 shrink-0">
+              <div class="flex items-center gap-1 shrink-0">
                 ${isSynced ? `<button type="button" data-action="openOmniTaskSyncCenter" class="ot-sync-pill-btn" title="En vivo en tu sala"><span class="ot-sync-dot-on"></span><span>En vivo</span></button>` : ''}
-                <div class="flex items-center gap-1">
-                  <button type="button" data-action="openPetProfileModal" data-arg="${escapeHtml(pet.id)}" class="px-2.5 py-1.5 ot-btn-orange text-white rounded-lg text-[11px] font-bold shadow active:scale-95">
-                    <i class="fa-solid fa-pen mr-1"></i>Perfil
-                  </button>
-                  <button type="button" data-action="deletePetProfile" data-arg="${escapeHtml(pet.id)}" class="px-2 py-1.5 bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/40 rounded-lg text-[11px] font-bold active:scale-95" aria-label="Eliminar mascota" title="Eliminar mascota">
-                    <i class="fa-solid fa-trash-can"></i>
-                  </button>
-                </div>
+                <button type="button" data-action="openPetProfileModal" data-arg="${escapeHtml(pet.id)}" class="w-7 h-7 ot-btn-orange text-white rounded-lg text-[11px] font-bold flex items-center justify-center shadow active:scale-95" title="Editar perfil" aria-label="Editar perfil">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                <button type="button" data-action="deletePetProfile" data-arg="${escapeHtml(pet.id)}" class="w-7 h-7 bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/40 rounded-lg text-[11px] font-bold flex items-center justify-center active:scale-95" aria-label="Eliminar mascota" title="Eliminar mascota">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
               </div>
             </div>
-            <div class="grid grid-cols-4 gap-1.5 text-center">
-              <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2">
-                <strong class="block text-xs font-extrabold text-sky-300 truncate">${escapeHtml(pet.weight || '—')}</strong>
-                <span class="text-[11px] text-slate-400 font-semibold">⚖️ Peso</span>
+            <div class="grid grid-cols-4 gap-1 text-center">
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg py-1 px-1">
+                <strong class="block text-xs font-extrabold text-sky-300 leading-tight truncate">${escapeHtml(pet.weight || '—')}</strong>
+                <span class="text-[11px] text-slate-400 font-semibold leading-tight">Peso</span>
               </div>
-              <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2">
-                <strong class="block text-xs font-extrabold text-amber-400">${pendingCnt}</strong>
-                <span class="text-[11px] text-slate-400 font-semibold">Pendientes</span>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg py-1 px-1">
+                <strong class="block text-xs font-extrabold text-amber-400 leading-tight">${pendingCnt}</strong>
+                <span class="text-[11px] text-slate-400 font-semibold leading-tight">Pend.</span>
               </div>
-              <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2">
-                <strong class="block text-xs font-extrabold text-teal-300">${doneCnt}</strong>
-                <span class="text-[11px] text-slate-400 font-semibold">Listos</span>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg py-1 px-1">
+                <strong class="block text-xs font-extrabold text-teal-300 leading-tight">${doneCnt}</strong>
+                <span class="text-[11px] text-slate-400 font-semibold leading-tight">Listos</span>
               </div>
-              <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-2">
-                <strong class="block text-xs font-extrabold text-emerald-400 truncate">${fmtCLP(spend)}</strong>
-                <span class="text-[11px] text-slate-400 font-semibold">Gasto</span>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-lg py-1 px-1">
+                <strong class="block text-xs font-extrabold text-emerald-400 leading-tight truncate">${fmtCLP(spend)}</strong>
+                <span class="text-[11px] text-slate-400 font-semibold leading-tight">Gasto</span>
               </div>
             </div>
           </div>
@@ -815,7 +803,8 @@
           </div>`}`);
       };
 
-      window.openPetProfileModal = function (editId) {
+      window.openPetProfileModal = async function (editId) {
+        if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('pet-profile-modal');
         const m = document.getElementById('pet-profile-modal');
         if (!m) return;
         if (!editId && typeof hasPaidOrTrialProAccess === 'function' && !hasPaidOrTrialProAccess() && loadPets().length >= 1) {
@@ -897,7 +886,8 @@
         }
       };
 
-      window.openPetEventModal = function (preset = null) {
+      window.openPetEventModal = async function (preset = null) {
+        if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('pet-event-modal');
         const m = document.getElementById('pet-event-modal');
         if (!m) return;
         if (!activePetId) {

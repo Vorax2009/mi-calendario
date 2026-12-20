@@ -1,6 +1,6 @@
 {
-  "version": "1.4.3",
-  "notes": "OmniTask v1.4.3: Perfiles unificados con vista de lista y formulario, App Link e invitaciones de un solo uso con vista previa oficial, y candado anti-reinstalación fail-closed con hora de servidor.",
+  "version": "1.4.4",
+  "notes": "OmniTask v1.4.4: Sincronización más rápida por secciones delta (PATCH), preservación de creatorUid y ownerUid, perfiles nativos de nube por sala, protección ante colisión de IDs por defecto, borrado optimista instantáneo y edición/confirmación en Curva de Crecimiento.",
   "playStoreUrl": "https://play.google.com/store/apps/details?id=cl.vorax2009.micalendario",
   "rewardedVideosPaused": true
 }

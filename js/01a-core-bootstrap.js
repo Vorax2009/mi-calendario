@@ -167,7 +167,19 @@
       }
     };
 
-    window.otFetchWithTimeout = function (url, options = {}, timeoutMs = 10000) {
+    
+  window.otSafeParseJSON = function (raw, fallback) {
+    if (raw === null || raw === undefined || raw === '') return fallback;
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed === null || parsed === undefined ? fallback : parsed;
+    } catch (e) {
+      if (typeof window.reportAppError === 'function') window.reportAppError('otSafeParseJSON', e);
+      return fallback;
+    }
+  };
+
+  window.otFetchWithTimeout = function (url, options = {}, timeoutMs = 10000) {
       if (typeof AbortController === 'undefined' || (options && options.signal)) {
         return fetch(url, options);
       }

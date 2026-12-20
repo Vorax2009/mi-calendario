@@ -78,11 +78,6 @@
       return isSafeColor(color) ? color : fallback;
     }
 
-    // Convierte un valor en argumento JS seguro para usar dentro de onclick="...": "texto" con comillas escapadas para HTML.
-    function jsArg(value) {
-      return escapeHtml(JSON.stringify(String(value == null ? '' : value)));
-    }
-
     // IDs únicos (crypto.randomUUID requiere contexto seguro; se usa un respaldo para file://).
     function generateId(prefix) {
       const uuid = (window.crypto && typeof window.crypto.randomUUID === 'function')
@@ -93,7 +88,8 @@
 
     
     let genericConfirmCallback = null;
-    function showConfirmModal(title, message, onConfirm, btnText = 'Confirmar') {
+    async function showConfirmModal(title, message, onConfirm, btnText = 'Confirmar') {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('generic-confirm-modal');
       const modal = document.getElementById('generic-confirm-modal');
       const titleEl = document.getElementById('generic-confirm-title');
       const msgEl = document.getElementById('generic-confirm-message');
@@ -799,7 +795,7 @@
           const dayVehicles = (typeof getVehicleEventsForDate === 'function') ? getVehicleEventsForDate(dateKey) : [];
           if (medicationDoses.length > 0 || dayControls.length > 0 || dayVehicles.length > 0) {
             const healthIndicators = document.createElement('div');
-            healthIndicators.className = 'absolute bottom-1 left-1 flex items-center gap-1 z-20 pointer-events-none';
+            healthIndicators.className = 'absolute top-0.5 right-0.5 flex items-center gap-0.5 z-20 pointer-events-none';
             if (medicationDoses.length > 0) {
               const medicationIndicator = document.createElement('span');
               medicationIndicator.className = 'flex h-5 min-w-5 items-center justify-center rounded-md border border-white/70 bg-blue-500 px-1 text-[11px] font-black leading-none text-white shadow-md ring-1 ring-blue-950/60';
@@ -818,7 +814,7 @@
             }
             if (dayVehicles.length > 0) {
               const vehicleIndicator = document.createElement('span');
-              vehicleIndicator.className = 'flex h-5 min-w-5 items-center justify-center rounded-md border border-white/70 bg-sky-500 px-1 text-[11px] font-black leading-none text-white shadow-md ring-1 ring-sky-950/60';
+              vehicleIndicator.className = 'flex h-5 min-w-5 items-center justify-center rounded border border-white/70 bg-sky-500 px-0.5 text-[11px] font-black leading-none text-white shadow-sm ring-1 ring-sky-950/60';
               vehicleIndicator.title = dayVehicles.map(v => `${v.label}: ${v.vehicleName}`).join(' · ');
               vehicleIndicator.setAttribute('aria-label', vehicleIndicator.title);
               vehicleIndicator.textContent = '🚗';

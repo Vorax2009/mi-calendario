@@ -667,7 +667,8 @@
         }
       }
 
-      function openBabyCloudSyncModal() {
+      async function openBabyCloudSyncModal() {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('babyCloudSyncModal');
         if (typeof hasFullAccess === 'function' && !hasFullAccess()) {
           if (typeof openPremiumPaywall === 'function') openPremiumPaywall('cloud_sync');
           return;
@@ -763,7 +764,7 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(code).then(() => {
             showToast('Código Copiado', 'Envíalo por WhatsApp para vincular el otro celular.', 'fa-copy', 'text-emerald-400');
-          }).catch(() => {});
+          }).catch(_err => { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', _err); });
         } else {
           const input = document.getElementById('babyCloudSyncGeneratedCode');
           if (input) {
@@ -786,7 +787,7 @@
         const endpoint = getBtCloudEndpointUrl();
         stopBabyCloudRealtimeListener();
         if (endpoint) {
-          try { await fetch(endpoint, { method: 'DELETE' }); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
+          try { await btFetchWithTimeout(endpoint, { method: 'DELETE' }); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', e); }
         }
         saveBtCloudConfigState({
           enabled: false,
@@ -864,7 +865,7 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(rulesText).then(() => {
             showToast('Reglas Copiadas', 'Pégalas en la pestaña "Reglas" de Firebase Realtime Database y pulsa Publicar.', 'fa-shield-halved', 'text-emerald-400');
-          }).catch(() => {});
+          }).catch(_err => { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('27-baby-cloud-sync.js', _err); });
         } else if (rulesEl) {
           rulesEl.select();
           showToast('Texto seleccionado', 'Usa Copiar en tu dispositivo para copiar las reglas de Firebase.', 'fa-shield-halved', 'text-sky-400');

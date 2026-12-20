@@ -711,9 +711,9 @@
         if (badgeEl) badgeEl.textContent = computed.totalDaysBadge;
         const editBtn = document.getElementById('btBtnEditProfile');
         if (editBtn) {
-          editBtn.innerHTML = btState.profile.name
-            ? '<i class="fa-solid fa-pen mr-1"></i>Perfil'
-            : '<i class="fa-solid fa-pen mr-1"></i>Completar Perfil';
+          editBtn.innerHTML = '<i class="fa-solid fa-pen"></i>';
+          editBtn.title = btState.profile.name ? 'Editar perfil del bebé' : 'Completar perfil del bebé';
+          editBtn.setAttribute('aria-label', editBtn.title);
         }
         const quickDelBtn = document.getElementById('btBtnQuickDeleteBaby');
         if (quickDelBtn) quickDelBtn.classList.toggle('hidden', !(btStore && Array.isArray(btStore.babies) && btStore.babies.length > 1));
@@ -848,12 +848,43 @@
       let btSaludMedStatsDate = new Date();
       let btExpandedBabyMedStats = new Set();
 
-      function initBtGrowthChart(btState, canvasId = 'btGrowthCanvas') {
-        if (!window._otBtHelpers || typeof window._otBtHelpers.initBtGrowthChart !== 'function') return;
-        return window._otBtHelpers.initBtGrowthChart(btState, canvasId, {
-          metric: (btStore && btStore.growthChartMetric) ? btStore.growthChartMetric : 'all',
-          theme: (typeof appTheme !== 'undefined' ? appTheme : undefined)
-        });
+      function initBtGrowthChart(btState, canvasId = 'btGrowthCanvas', attempt = 0) {
+        const showChartFallback = (msg) => {
+          const canvas = document.getElementById(canvasId);
+          const box = canvas ? (canvas.closest('[data-bt-growth-box]') || canvas.parentElement) : null;
+          if (!box) return;
+          let note = box.querySelector('[data-bt-chart-error]');
+          if (!note) {
+            note = document.createElement('div');
+            note.setAttribute('data-bt-chart-error', '1');
+            note.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;text-align:center;font-size:12px;font-weight:600;color:#cbd5e1;';
+            box.appendChild(note);
+          }
+          note.textContent = msg;
+        };
+        if (!window._otBtHelpers || typeof window._otBtHelpers.initBtGrowthChart !== 'function') {
+          if (attempt < 10) {
+            setTimeout(() => initBtGrowthChart(btState, canvasId, attempt + 1), 80);
+          } else {
+            const err = new Error('No se cargó el módulo del gráfico (src/esm/baby-helpers.js).');
+            if (typeof window.reportAppError === 'function') window.reportAppError('02-baby-tracker.js', err);
+            showChartFallback('No se pudo cargar el módulo del gráfico. Revisa que la carpeta src/esm/ esté copiada en la app.');
+          }
+          return;
+        }
+        try {
+          const canvas = document.getElementById(canvasId);
+          const box = canvas ? (canvas.closest('[data-bt-growth-box]') || canvas.parentElement) : null;
+          const oldNote = box ? box.querySelector('[data-bt-chart-error]') : null;
+          if (oldNote) oldNote.remove();
+          return window._otBtHelpers.initBtGrowthChart(btState, canvasId, {
+            metric: (btStore && btStore.growthChartMetric) ? btStore.growthChartMetric : 'all',
+            theme: (typeof appTheme !== 'undefined' ? appTheme : undefined)
+          });
+        } catch (err) {
+          if (typeof window.reportAppError === 'function') window.reportAppError('02-baby-tracker.js', err);
+          showChartFallback('No se pudo dibujar el gráfico: ' + (err && err.message ? err.message : 'error inesperado'));
+        }
       }
       function renderBtSalud(container) {
         return window._otBtTabs.renderBtSalud(container, {
@@ -1142,7 +1173,8 @@
         }
       }
 
-      function openBtLiveSleepScreen() {
+      async function openBtLiveSleepScreen() {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('btLiveSleepScreenModal');
         const activeTimerBaby = getRunningSleepBaby();
         if (!activeTimerBaby) return;
         if (btStore.activeBabyId !== activeTimerBaby.id) {
@@ -1236,729 +1268,85 @@
         }
       }
 
-      function openBtQuickModal() {
-        if (typeof window.openBabyRegistrationChooserFromDay === 'function') {
-          window.openBabyRegistrationChooserFromDay();
-        }
-      }
-
-      document.addEventListener('click', function(e) {
-        const selectBabyBtn = e.target.closest('[data-bt-select-baby]');
-        if (selectBabyBtn) {
-          selectBabyById(selectBabyBtn.getAttribute('data-bt-select-baby'));
-          return;
-        }
-        if (e.target.closest('[data-bt-add-baby]')) {
-          addNewBaby();
-          return;
-        }
-
-        const deltaBtn = e.target.closest('[data-bt-date-delta]');
-        if (deltaBtn) {
-          const deltaDays = parseInt(deltaBtn.getAttribute('data-bt-date-delta'), 10) || 0;
-          const baseParts = String(btSelectedDateKey || getTodayDateKey()).split('-').map(Number);
-          if (baseParts.length === 3 && baseParts.every(Number.isInteger)) {
-            const dObj = new Date(baseParts[0], baseParts[1] - 1, baseParts[2] + deltaDays);
-            btSelectedDateKey = formatDateKey(dObj.getFullYear(), dObj.getMonth(), dObj.getDate());
-            renderBtMainContent();
-          }
-          return;
-        }
-        if (e.target.closest('[data-bt-goto-today]')) {
-          btSelectedDateKey = getTodayDateKey();
-          renderBtMainContent();
-          return;
-        }
-        const selectDayKeyBtn = e.target.closest('[data-bt-select-day-key]');
-        if (selectDayKeyBtn) {
-          btSelectedDateKey = selectDayKeyBtn.getAttribute('data-bt-select-day-key');
-          btCuidadosFilter = 'all';
-          renderBtMainContent();
-          return;
-        }
-
-        const tabBtn = e.target.closest('[data-bt-tab]');
-        if (tabBtn) {
-          const nextTab = mapLegacyTabName(tabBtn.getAttribute('data-bt-tab'));
-          if (nextTab !== mapLegacyTabName(btStore.activeTab || 'cuidados')) resetBtSubTabsToFirst();
-          setBtActiveTab(nextTab);
-          return;
-        }
-
-        const careFilterBtn = e.target.closest('[data-bt-care-filter]');
-        if (careFilterBtn) {
-          btCuidadosFilter = careFilterBtn.getAttribute('data-bt-care-filter');
-          renderBtMainContent();
-          return;
-        }
-
-        const saludTabBtn = e.target.closest('[data-bt-salud-tab]');
-        if (saludTabBtn) {
-          btSaludSubTab = saludTabBtn.getAttribute('data-bt-salud-tab') || 'vacunas';
-          renderBtMainContent();
-          return;
-        }
-
-        const quickToggleVaxBtn = e.target.closest('[data-bt-quick-toggle-vax]');
-        if (quickToggleVaxBtn) {
-          e.stopPropagation();
-          const vId = quickToggleVaxBtn.getAttribute('data-bt-quick-toggle-vax');
-          const btSt = getCurrentBaby();
-          const vaxItem = (btSt.health.vaccines || []).find(x => x.id === vId);
-          if (vaxItem) {
-            vaxItem.done = !vaxItem.done;
-            vaxItem.updatedAt = Date.now();
-            if (vaxItem.done && !vaxItem.date) {
-              vaxItem.date = btSelectedDateKey || getTodayDateKey();
-            }
-            saveBtState();
-            renderBtMainContent();
-            notifyBt('Vacuna', vaxItem.done ? `${vaxItem.name} marcada como aplicada (${vaxItem.date})` : `${vaxItem.name} marcada como pendiente`);
-          }
-          return;
-        }
-
-        const ctrlSubTabBtn = e.target.closest('[data-bt-control-subtab]');
-        if (ctrlSubTabBtn) {
-          btSaludControlSubTab = ctrlSubTabBtn.getAttribute('data-bt-control-subtab') || 'upcoming';
-          renderBtMainContent();
-          return;
-        }
-
-        const ctrlModeBtn = e.target.closest('[data-bt-control-mode]');
-        if (ctrlModeBtn) {
-          btSaludControlStatsMode = ctrlModeBtn.getAttribute('data-bt-control-mode') || 'month';
-          renderBtMainContent();
-          return;
-        }
-
-        const ctrlDeltaBtn = e.target.closest('[data-bt-control-period-delta]');
-        if (ctrlDeltaBtn) {
-          const delta = parseInt(ctrlDeltaBtn.getAttribute('data-bt-control-period-delta'), 10) || 0;
-          if (btSaludControlStatsMode === 'month') {
-            btSaludControlStatsDate = new Date(btSaludControlStatsDate.getFullYear(), btSaludControlStatsDate.getMonth() + delta, 1);
-          } else if (btSaludControlStatsMode === 'year') {
-            btSaludControlStatsDate = new Date(btSaludControlStatsDate.getFullYear() + delta, btSaludControlStatsDate.getMonth(), 1);
-          }
-          renderBtMainContent();
-          return;
-        }
-
-        const medSubTabBtn = e.target.closest('[data-bt-med-subtab]');
-        if (medSubTabBtn) {
-          btSaludMedSubTab = medSubTabBtn.getAttribute('data-bt-med-subtab') || 'today';
-          renderBtMainContent();
-          return;
-        }
-
-        const medModeBtn = e.target.closest('[data-bt-med-mode]');
-        if (medModeBtn) {
-          btSaludMedStatsMode = medModeBtn.getAttribute('data-bt-med-mode') || 'month';
-          renderBtMainContent();
-          return;
-        }
-
-        const medDeltaBtn = e.target.closest('[data-bt-med-period-delta]');
-        if (medDeltaBtn) {
-          const delta = parseInt(medDeltaBtn.getAttribute('data-bt-med-period-delta'), 10) || 0;
-          if (btSaludMedStatsMode === 'month') {
-            btSaludMedStatsDate = new Date(btSaludMedStatsDate.getFullYear(), btSaludMedStatsDate.getMonth() + delta, 1);
-          } else if (btSaludMedStatsMode === 'year') {
-            btSaludMedStatsDate = new Date(btSaludMedStatsDate.getFullYear() + delta, btSaludMedStatsDate.getMonth(), 1);
-          }
-          renderBtMainContent();
-          return;
-        }
-
-        const medExpBtn = e.target.closest('[data-bt-toggle-medstat-exp]');
-        if (medExpBtn) {
-          const mId = medExpBtn.getAttribute('data-bt-toggle-medstat-exp');
-          if (btExpandedBabyMedStats.has(mId)) btExpandedBabyMedStats.delete(mId);
-          else btExpandedBabyMedStats.add(mId);
-          renderBtMainContent();
-          return;
-        }
-
-        const cuidadosTabBtn = e.target.closest('[data-bt-cuidados-tab]');
-        if (cuidadosTabBtn) {
-          btCuidadosSubTab = cuidadosTabBtn.getAttribute('data-bt-cuidados-tab') || 'comida';
-          renderBtMainContent();
-          return;
-        }
-
-        const feedSubTabBtn = e.target.closest('[data-bt-feed-subtab]');
-        if (feedSubTabBtn) {
-          btCuidadosFeedSubTab = feedSubTabBtn.getAttribute('data-bt-feed-subtab') || 'today';
-          renderBtMainContent();
-          return;
-        }
-        const feedModeBtn = e.target.closest('[data-bt-feed-mode]');
-        if (feedModeBtn) {
-          btCuidadosFeedStatsMode = feedModeBtn.getAttribute('data-bt-feed-mode') || 'month';
-          renderBtMainContent();
-          return;
-        }
-        const feedDeltaBtn = e.target.closest('[data-bt-feed-period-delta]');
-        if (feedDeltaBtn) {
-          const delta = parseInt(feedDeltaBtn.getAttribute('data-bt-feed-period-delta'), 10) || 0;
-          if (btCuidadosFeedStatsMode === 'month') {
-            btCuidadosFeedStatsDate = new Date(btCuidadosFeedStatsDate.getFullYear(), btCuidadosFeedStatsDate.getMonth() + delta, 1);
-          } else if (btCuidadosFeedStatsMode === 'year') {
-            btCuidadosFeedStatsDate = new Date(btCuidadosFeedStatsDate.getFullYear() + delta, btCuidadosFeedStatsDate.getMonth(), 1);
-          }
-          renderBtMainContent();
-          return;
-        }
-
-        const pickupModeBtn = e.target.closest('[data-bt-pickup-mode]');
-        if (pickupModeBtn) {
-          btCuidadosPickupStatsMode = pickupModeBtn.getAttribute('data-bt-pickup-mode') || 'month';
-          renderBtMainContent();
-          return;
-        }
-        const pickupDeltaBtn = e.target.closest('[data-bt-pickup-period-delta]');
-        if (pickupDeltaBtn) {
-          const delta = parseInt(pickupDeltaBtn.getAttribute('data-bt-pickup-period-delta'), 10) || 0;
-          if (btCuidadosPickupStatsMode === 'month') {
-            btCuidadosPickupStatsDate = new Date(btCuidadosPickupStatsDate.getFullYear(), btCuidadosPickupStatsDate.getMonth() + delta, 1);
-          } else if (btCuidadosPickupStatsMode === 'year') {
-            btCuidadosPickupStatsDate = new Date(btCuidadosPickupStatsDate.getFullYear() + delta, btCuidadosPickupStatsDate.getMonth(), 1);
-          }
-          renderBtMainContent();
-          return;
-        }
-
-        const canModeBtn = e.target.closest('[data-bt-can-mode]');
-        if (canModeBtn) {
-          btCuidadosCanStatsMode = canModeBtn.getAttribute('data-bt-can-mode') || 'month';
-          renderBtMainContent();
-          return;
-        }
-        const canDeltaBtn = e.target.closest('[data-bt-can-period-delta]');
-        if (canDeltaBtn) {
-          const delta = parseInt(canDeltaBtn.getAttribute('data-bt-can-period-delta'), 10) || 0;
-          if (btCuidadosCanStatsMode === 'month') {
-            btCuidadosCanStatsDate = new Date(btCuidadosCanStatsDate.getFullYear(), btCuidadosCanStatsDate.getMonth() + delta, 1);
-          } else if (btCuidadosCanStatsMode === 'year') {
-            btCuidadosCanStatsDate = new Date(btCuidadosCanStatsDate.getFullYear() + delta, btCuidadosCanStatsDate.getMonth(), 1);
-          }
-          renderBtMainContent();
-          return;
-        }
-
-        const invTabBtn = e.target.closest('[data-bt-inv-tab]');
-        if (invTabBtn) {
-          btInventarioSubTab = invTabBtn.getAttribute('data-bt-inv-tab') || 'leche';
-          renderBtMainContent();
-          return;
-        }
-
-        const gotoInvBtn = e.target.closest('[data-bt-goto-inv]');
-        if (gotoInvBtn) {
-          const gotoInvTarget = gotoInvBtn.getAttribute('data-bt-goto-inv') || 'leche';
-          btCuidadosSubTab = gotoInvTarget === 'panales' ? 'panal' : 'comida';
-          if (gotoInvTarget === 'panales') btCuidadosDiaperSubTab = 'stock';
-          else btCuidadosFeedSubTab = 'stock';
-          setBtActiveTab('cuidados');
-          return;
-        }
-
-        const milkAdjBtn = e.target.closest('[data-bt-milk-stock-adj]');
-        if (milkAdjBtn) {
-          const delta = parseInt(milkAdjBtn.getAttribute('data-bt-milk-stock-adj'), 10) || 0;
-          const btSt = getCurrentBaby();
-          if (!btSt.feeding) btSt.feeding = { milkGoalMl: 600, entries: [], milkPickups: [], formulaCans: [], milkStockAdjustment: 0 };
-          btSt.feeding.milkStockAdjustment = (Number(btSt.feeding.milkStockAdjustment) || 0) + delta;
-          btSt.feeding.milkStockAdjUpdatedAt = Date.now();
-          saveBtState();
-          renderBtMainContent();
-          return;
-        }
-
-        const diaperAdjBtn = e.target.closest('[data-bt-diaper-stock-adj]');
-        if (diaperAdjBtn) {
-          const delta = parseInt(diaperAdjBtn.getAttribute('data-bt-diaper-stock-adj'), 10) || 0;
-          const btSt = getCurrentBaby();
-          if (!btSt.diapers) btSt.diapers = { entries: [], purchases: [], stockAdjustment: 0 };
-          btSt.diapers.stockAdjustment = (Number(btSt.diapers.stockAdjustment) || 0) + delta;
-          btSt.diapers.stockAdjUpdatedAt = Date.now();
-          saveBtState();
-          renderBtMainContent();
-          return;
-        }
-
-        const invDiaperModeBtn = e.target.closest('[data-bt-inv-diaper-mode]');
-        if (invDiaperModeBtn) {
-          btInvDiaperStatsMode = invDiaperModeBtn.getAttribute('data-bt-inv-diaper-mode') || 'month';
-          renderBtMainContent();
-          return;
-        }
-
-        const invDiaperDeltaBtn = e.target.closest('[data-bt-inv-diaper-delta]');
-        if (invDiaperDeltaBtn) {
-          const delta = parseInt(invDiaperDeltaBtn.getAttribute('data-bt-inv-diaper-delta'), 10) || 0;
-          if (btInvDiaperStatsMode === 'month') {
-            btInvDiaperStatsDate = new Date(btInvDiaperStatsDate.getFullYear(), btInvDiaperStatsDate.getMonth() + delta, 1);
-          } else if (btInvDiaperStatsMode === 'year') {
-            btInvDiaperStatsDate = new Date(btInvDiaperStatsDate.getFullYear() + delta, btInvDiaperStatsDate.getMonth(), 1);
-          }
-          renderBtMainContent();
-          return;
-        }
-
-        if (e.target.closest('[data-bt-goto-diaper-stock]')) {
-          btCuidadosSubTab = 'panal';
-          btCuidadosDiaperSubTab = 'stock';
-          setBtActiveTab('cuidados');
-          return;
-        }
-        const diaperSubTabBtn = e.target.closest('[data-bt-diaper-subtab]');
-        if (diaperSubTabBtn) {
-          btCuidadosDiaperSubTab = diaperSubTabBtn.getAttribute('data-bt-diaper-subtab') || 'today';
-          renderBtMainContent();
-          return;
-        }
-        const diaperModeBtn = e.target.closest('[data-bt-diaper-mode]');
-        if (diaperModeBtn) {
-          btCuidadosDiaperStatsMode = diaperModeBtn.getAttribute('data-bt-diaper-mode') || 'month';
-          renderBtMainContent();
-          return;
-        }
-        const diaperDeltaBtn = e.target.closest('[data-bt-diaper-period-delta]');
-        if (diaperDeltaBtn) {
-          const delta = parseInt(diaperDeltaBtn.getAttribute('data-bt-diaper-period-delta'), 10) || 0;
-          if (btCuidadosDiaperStatsMode === 'month') {
-            btCuidadosDiaperStatsDate = new Date(btCuidadosDiaperStatsDate.getFullYear(), btCuidadosDiaperStatsDate.getMonth() + delta, 1);
-          } else if (btCuidadosDiaperStatsMode === 'year') {
-            btCuidadosDiaperStatsDate = new Date(btCuidadosDiaperStatsDate.getFullYear() + delta, btCuidadosDiaperStatsDate.getMonth(), 1);
-          }
-          renderBtMainContent();
-          return;
-        }
-
-        const sleepSubTabBtn = e.target.closest('[data-bt-sleep-subtab]');
-        if (sleepSubTabBtn) {
-          btCuidadosSleepSubTab = sleepSubTabBtn.getAttribute('data-bt-sleep-subtab') || 'today';
-          renderBtMainContent();
-          return;
-        }
-        const sleepModeBtn = e.target.closest('[data-bt-sleep-mode]');
-        if (sleepModeBtn) {
-          btCuidadosSleepStatsMode = sleepModeBtn.getAttribute('data-bt-sleep-mode') || 'month';
-          renderBtMainContent();
-          return;
-        }
-        const sleepDeltaBtn = e.target.closest('[data-bt-sleep-period-delta]');
-        if (sleepDeltaBtn) {
-          const delta = parseInt(sleepDeltaBtn.getAttribute('data-bt-sleep-period-delta'), 10) || 0;
-          if (btCuidadosSleepStatsMode === 'month') {
-            btCuidadosSleepStatsDate = new Date(btCuidadosSleepStatsDate.getFullYear(), btCuidadosSleepStatsDate.getMonth() + delta, 1);
-          } else if (btCuidadosSleepStatsMode === 'year') {
-            btCuidadosSleepStatsDate = new Date(btCuidadosSleepStatsDate.getFullYear() + delta, btCuidadosSleepStatsDate.getMonth(), 1);
-          }
-          renderBtMainContent();
-          return;
-        }
-
-        const btState = getCurrentBaby();
-        const dateKey = btSelectedDateKey;
-
-        const heroQuickBtn = e.target.closest('[data-bt-hero-quick]');
-        if (heroQuickBtn) {
-          e.stopPropagation();
-          const act = heroQuickBtn.getAttribute('data-bt-hero-quick');
-          if (act === 'milk') {
-            btState.feeding.entries.push({ id: 'f_' + Date.now(), date: dateKey, time: getNowTimeStr(), kind: 'milk', amountMl: 120, label: 'Toma rápida de leche' });
-            saveBtState();
-            renderBtMainContent();
-            notifyBt('Alimentación', `+120 ml de leche (${dateKey})`);
-          } else if (act === 'diaper') {
-            btState.diapers.entries.push({
-              id: 'd_' + Date.now(),
-              date: dateKey,
-              time: getNowTimeStr(),
-              type: 'Mojado',
-              icon: '💧',
-              note: 'Registro rápido',
-              ...btDiaperStockFields(btState, btDiaperDefaultKey(btState))
-            });
-            saveBtState();
-            renderBtMainContent();
-            notifyBt('Pañales', `Pañal mojado (${dateKey})`);
-          } else if (act === 'sleep') {
-            if (btState.sleepTimer && btState.sleepTimer.running) {
-              openBtLiveSleepScreen();
-            } else {
-              const hr = new Date().getHours();
-              const sleepType = (hr >= 20 || hr < 7) ? 'Nocturno' : 'Siesta';
-              btState.sleepTimer = {
-                running: true,
-                startTime: Date.now(),
-                startTimeStr: getNowTimeStr(),
-                startDateKey: dateKey,
-                type: sleepType,
-                updatedAt: Date.now()
-              };
-              saveBtState();
-              renderBtMainContent();
-              openBtLiveSleepScreen();
-            }
-          }
-          return;
-        }
-
-        const quickFeedBtn = e.target.closest('[data-bt-quick-feed]');
-        if (quickFeedBtn) {
-          e.stopPropagation();
-          const kind = quickFeedBtn.getAttribute('data-bt-quick-feed');
-          const time = getNowTimeStr();
-          if (kind === 'milk') {
-            btState.feeding.entries.push({ id: 'f_' + Date.now(), date: dateKey, time, kind: 'milk', amountMl: 120, label: 'Toma rápida de leche' });
-            notifyBt('Alimentación', `+120 ml de leche (${dateKey})`);
-          } else if (kind === 'water') {
-            btState.feeding.entries.push({ id: 'f_' + Date.now(), date: dateKey, time, kind: 'water', amountMl: 50, label: 'Agua fresca' });
-            notifyBt('Hidratación', `+50 ml de agua (${dateKey})`);
-          } else if (kind === 'solid') {
-            btState.feeding.entries.push({ id: 'f_' + Date.now(), date: dateKey, time, kind: 'solid', amountMl: 0, label: 'Comida sólida / fruta' });
-            notifyBt('Alimentación', `Comida sólida registrada (${dateKey})`);
-          } else if (kind === 'breast_left' || kind === 'breast_right') {
-            const sideLbl = kind === 'breast_left' ? 'Pecho izquierdo' : 'Pecho derecho';
-            btState.feeding.entries.push({ id: 'f_' + Date.now(), date: dateKey, time, kind: 'milk', amountMl: 0, label: `Lactancia (${sideLbl})` });
-            notifyBt('Lactancia', `${sideLbl} registrado (${time})`);
-          }
-          saveBtState();
-          renderBtMainContent();
-          return;
-        }
-
-        const quickDiaperBtn = e.target.closest('[data-bt-quick-diaper]');
-        if (quickDiaperBtn) {
-          e.stopPropagation();
-          const type = quickDiaperBtn.getAttribute('data-bt-quick-diaper');
-          const icon = type === 'Mojado' ? '💧' : (type === 'Sucio' ? '💩' : '✨');
-          btState.diapers.entries.push({
-            id: 'd_' + Date.now(),
-            date: dateKey,
-            time: getNowTimeStr(),
-            type,
-            icon,
-            note: 'Registro rápido',
-            ...btDiaperStockFields(btState, btDiaperDefaultKey(btState))
-          });
-          saveBtState();
-          renderBtMainContent();
-          notifyBt('Pañales', `Pañal ${type.toLowerCase()} (${dateKey})`);
-          return;
-        }
-
-        if (e.target.closest('[data-bt-quick-action="temp"]')) {
-          e.stopPropagation();
-          openBtQuickModal();
-          return;
-        }
-
-        const gotoEl = e.target.closest('[data-bt-goto]');
-        if (gotoEl) {
-          setBtActiveTab(gotoEl.getAttribute('data-bt-goto'));
-          return;
-        }
-
-        const vaxOpenBtn = e.target.closest('[data-bt-open-vaccine]');
-        if (vaxOpenBtn) {
-          e.stopPropagation();
-          openBtVaccineModal(vaxOpenBtn.getAttribute('data-bt-open-vaccine'));
-          return;
-        }
-
-        const mileEl = e.target.closest('[data-bt-toggle-milestone]');
-        if (mileEl) {
-          const id = mileEl.getAttribute('data-bt-toggle-milestone');
-          const m = btState.development.milestones.find(x => x.id === id);
-          if (m) {
-            m.done = !m.done;
-            m.updatedAt = Date.now();
-            if (m.done && !m.date) m.date = btSelectedDateKey || getTodayDateKey();
-            saveBtState();
-            renderBtMainContent();
-            notifyBt('Desarrollo', m.title);
-          }
-          return;
-        }
-        const delMilestone = e.target.closest('[data-bt-del-milestone]');
-        if (delMilestone) {
-          const id = delMilestone.getAttribute('data-bt-del-milestone');
-          recordBtDeletedId(id);
-          btState.development.milestones = btState.development.milestones.filter(x => x.id !== id);
-          saveBtState();
-          renderBtMainContent();
-          return;
-        }
-
-        const delGrowth = e.target.closest('[data-bt-del-growth]');
-        if (delGrowth) {
-          const id = delGrowth.getAttribute('data-bt-del-growth');
-          recordBtDeletedId(id);
-          btState.growth = btState.growth.filter(x => x.id !== id);
-          saveBtState();
-          renderBtMainContent();
-          return;
-        }
-
-        const delFeed = e.target.closest('[data-bt-del-feed]');
-        if (delFeed) {
-          const id = delFeed.getAttribute('data-bt-del-feed');
-          recordBtDeletedId(id);
-          btState.feeding.entries = btState.feeding.entries.filter(x => x.id !== id);
-          saveBtState();
-          renderBtMainContent();
-          return;
-        }
-        const delMilkPickup = e.target.closest('[data-bt-del-milkpickup]');
-        if (delMilkPickup) {
-          const id = delMilkPickup.getAttribute('data-bt-del-milkpickup');
-          if (btState.feeding && Array.isArray(btState.feeding.milkPickups)) {
-            recordBtDeletedId(id);
-            btState.feeding.milkPickups = btState.feeding.milkPickups.filter(x => x && x.id !== id);
-            saveBtState();
-            renderBtMainContent();
-            notifyBt('Retiro eliminado', 'Se eliminó el registro de retiro de leche');
-          }
-          return;
-        }
-        const finishCanBtn = e.target.closest('[data-bt-finish-can]');
-        if (finishCanBtn) {
-          const id = finishCanBtn.getAttribute('data-bt-finish-can');
-          if (btState.feeding && Array.isArray(btState.feeding.formulaCans)) {
-            const targetCan = btState.feeding.formulaCans.find(x => x && x.id === id);
-            if (targetCan) {
-              targetCan.status = 'finished';
-              targetCan.updatedAt = Date.now();
-              targetCan.finishedDate = getTodayDateKey();
-              saveBtState();
-              renderBtMainContent();
-              notifyBt('Tarro finalizado', `${targetCan.brand} marcado como terminado hoy`);
-            }
-          }
-          return;
-        }
-        const delCanBtn = e.target.closest('[data-bt-del-can]');
-        if (delCanBtn) {
-          const id = delCanBtn.getAttribute('data-bt-del-can');
-          if (btState.feeding && Array.isArray(btState.feeding.formulaCans)) {
-            recordBtDeletedId(id);
-            btState.feeding.formulaCans = btState.feeding.formulaCans.filter(x => x && x.id !== id);
-            saveBtState();
-            renderBtMainContent();
-            notifyBt('Tarro eliminado', 'Se eliminó el registro del tarro');
-          }
-          return;
-        }
-        const delDiaperPurchaseBtn = e.target.closest('[data-bt-del-diaperpurchase]');
-        if (delDiaperPurchaseBtn) {
-          const id = delDiaperPurchaseBtn.getAttribute('data-bt-del-diaperpurchase');
-          if (btState.diapers && Array.isArray(btState.diapers.purchases)) {
-            recordBtDeletedId(id);
-            btState.diapers.purchases = btState.diapers.purchases.filter(x => x && x.id !== id);
-            saveBtState();
-            renderBtMainContent();
-            notifyBt('Paquete eliminado', 'Se actualizó el stock de pañales');
-          }
-          return;
-        }
-        const delHealth = e.target.closest('[data-bt-del-health]');
-        if (delHealth) {
-          const id = delHealth.getAttribute('data-bt-del-health');
-          btState.health.logs = btState.health.logs.filter(x => x.id !== id);
-          saveBtState();
-          renderBtMainContent();
-          return;
-        }
-        const delSleep = e.target.closest('[data-bt-del-sleep]');
-        if (delSleep) {
-          const id = delSleep.getAttribute('data-bt-del-sleep');
-          recordBtDeletedId(id);
-          btState.sleep.entries = btState.sleep.entries.filter(x => x.id !== id);
-          saveBtState();
-          renderBtMainContent();
-          return;
-        }
-        const delDiaper = e.target.closest('[data-bt-del-diaper]');
-        if (delDiaper) {
-          const id = delDiaper.getAttribute('data-bt-del-diaper');
-          recordBtDeletedId(id);
-          btState.diapers.entries = btState.diapers.entries.filter(x => x.id !== id);
-          saveBtState();
-          renderBtMainContent();
-          return;
-        }
-
-        const toggleControlBtn = e.target.closest('[data-bt-toggle-medcontrol]');
-        if (toggleControlBtn) {
-          const id = toggleControlBtn.getAttribute('data-bt-toggle-medcontrol');
-          const ctrl = (btState.health.medicalControls || []).find(c => c.id === id);
-          if (ctrl) {
-            ctrl.attended = !ctrl.attended;
-            ctrl.updatedAt = Date.now();
-            saveBtState();
-            renderBtMainContent();
-            notifyBt('Control médico', ctrl.attended ? 'Marcado como realizado' : 'Marcado como pendiente');
-          }
-          return;
-        }
-        const delControlBtn = e.target.closest('[data-bt-del-medcontrol]');
-        if (delControlBtn) {
-          const id = delControlBtn.getAttribute('data-bt-del-medcontrol');
-          recordBtDeletedId(id);
-          btState.health.medicalControls = (btState.health.medicalControls || []).filter(c => c.id !== id);
-          saveBtState();
-          renderBtMainContent();
-          notifyBt('Control médico', 'Registro eliminado');
-          return;
-        }
-
-        const toggleDoseBtn = e.target.closest('[data-bt-toggle-babydose]');
-        if (toggleDoseBtn) {
-          const logKey = toggleDoseBtn.getAttribute('data-bt-toggle-babydose');
-          if (!btState.health.medLogs) btState.health.medLogs = {};
-          btState.health.medLogs[logKey] = !btState.health.medLogs[logKey];
-          saveBtState();
-          renderBtMainContent();
-          notifyBt('Medicamento', btState.health.medLogs[logKey] ? 'Toma registrada como completada' : 'Toma marcada como pendiente');
-          return;
-        }
-        const delMedBtn = e.target.closest('[data-bt-del-babymed]');
-        if (delMedBtn) {
-          const id = delMedBtn.getAttribute('data-bt-del-babymed');
-          recordBtDeletedId(id);
-          btState.health.medications = (btState.health.medications || []).filter(m => m.id !== id);
-          saveBtState();
-          renderBtMainContent();
-          notifyBt('Medicamento', 'Tratamiento eliminado');
-          return;
-        }
-
-        const openLiveSleepBtn = e.target.closest('[data-bt-open-live-sleep]');
-        if (openLiveSleepBtn) {
-          openBtLiveSleepScreen();
-          return;
-        }
-        const startSleepBtn = e.target.closest('[data-bt-start-sleep]');
-        if (startSleepBtn) {
-          const type = startSleepBtn.getAttribute('data-bt-start-sleep');
-          btState.sleepTimer = {
-            running: true,
-            startTime: Date.now(),
-            startTimeStr: getNowTimeStr(),
-            startDateKey: dateKey,
-            type,
-            updatedAt: Date.now()
-          };
-          saveBtState();
-          renderBtMainContent();
-          openBtLiveSleepScreen();
-          notifyBt('Sueño en vivo', `Cronómetro de ${type.toLowerCase()} iniciado`);
-          return;
-        }
-        if (e.target.closest('#btStopSleepBtn')) {
-          stopAndSaveBtLiveSleep();
-          return;
-        }
-
-        const metricBtn = e.target.closest('[data-bt-growth-metric]');
-        if (metricBtn) {
-          btStore.growthChartMetric = metricBtn.getAttribute('data-bt-growth-metric');
-          saveBtState();
-          renderBtMainContent();
-          return;
-        }
-
-      });
-
-      document.addEventListener('change', function(e) {
-        if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-bt-diaper-active')) {
-          const b = getCurrentBaby();
-          if (b) {
-            if (!b.diapers) b.diapers = { entries: [], purchases: [], stockAdjustment: 0 };
-            b.diapers.activeStockKey = e.target.value || '';
-            b.diapers.activeStockUpdatedAt = Date.now();
-            saveBtState();
-            renderBtMainContent();
-          }
-          return;
-        }
-        if (e.target && e.target.id === 'btDateNavigatorInput') {
-          const val = e.target.value;
-          if (val && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
-            btSelectedDateKey = val;
-            renderBtMainContent();
-          }
-        }
-      });
-
-      document.addEventListener('DOMContentLoaded', function() {
-        window.openBabyProfileModal = function () {
-          const m = document.getElementById('baby-profile-modal');
-          const b = document.getElementById('baby-profile-modal-body');
-          if (!m || !b) return;
-          renderBtPerfil(b);
-          m.classList.remove('hidden');
-        };
-        window.closeBabyProfileModal = function () {
-          const m = document.getElementById('baby-profile-modal');
-          if (m) m.classList.add('hidden');
-        };
-        window.addNewBabyProfile = addNewBaby;
-
-        const editBtn = document.getElementById('btBtnEditProfile');
-        if (editBtn) editBtn.addEventListener('click', () => window.openBabyProfileModal());
-        const avatarEl = document.getElementById('btProfileAvatar');
-        if (avatarEl) avatarEl.addEventListener('click', () => window.openBabyProfileModal());
-        const heightCard = document.getElementById('btStatHeightCard');
-        if (heightCard) heightCard.addEventListener('click', () => openBabyGrowthQuickModal());
-        const weightCard = document.getElementById('btStatWeightCard');
-        if (weightCard) weightCard.addEventListener('click', () => openBabyGrowthQuickModal());
-        const zodiacCard = document.getElementById('btStatZodiacCard');
-        if (zodiacCard) zodiacCard.addEventListener('click', () => window.openBabyProfileModal());
-        const chineseCard = document.getElementById('btStatChineseCard');
-        if (chineseCard) chineseCard.addEventListener('click', () => window.openBabyProfileModal());
-
-        const liveStopSaveBtn = document.getElementById('btLiveSleepStopSaveBtn');
-        if (liveStopSaveBtn) liveStopSaveBtn.addEventListener('click', () => stopAndSaveBtLiveSleep());
-        const liveMinimizeBtn = document.getElementById('btLiveSleepMinimizeBtn');
-        if (liveMinimizeBtn) liveMinimizeBtn.addEventListener('click', closeBtLiveSleepScreen);
-        const liveCloseTopBtn = document.getElementById('btLiveSleepCloseTopBtn');
-        if (liveCloseTopBtn) liveCloseTopBtn.addEventListener('click', closeBtLiveSleepScreen);
-        const liveCancelBtn = document.getElementById('btLiveSleepCancelTimerBtn');
-        if (liveCancelBtn) liveCancelBtn.addEventListener('click', cancelBtLiveSleep);
-
-        const bannerOpenBtn = document.getElementById('btOpenLiveSleepScreenFromBannerBtn');
-        if (bannerOpenBtn) bannerOpenBtn.addEventListener('click', openBtLiveSleepScreen);
-        const bannerExpandBtn = document.getElementById('btBannerExpandSleepBtn');
-        if (bannerExpandBtn) bannerExpandBtn.addEventListener('click', openBtLiveSleepScreen);
-        const bannerStopBtn = document.getElementById('btBannerStopSleepBtn');
-        if (bannerStopBtn) bannerStopBtn.addEventListener('click', () => stopAndSaveBtLiveSleep());
-
-        if (btSleepInterval) clearInterval(btSleepInterval);
-        btSleepInterval = setInterval(updateBtSleepTimerDisplay, 1000);
-
-        // Si había un cronómetro de sueño en vivo activo al abrir la app, mostrar de inmediato la pantalla del cronómetro
-        checkAndShowRunningSleepScreenOnResume();
-
-      });
-
-      document.addEventListener('visibilitychange', function() {
-        if (document.visibilityState === 'visible') {
-          checkAndShowRunningSleepScreenOnResume();
-
-        }
-      });
-
-      window.addEventListener('pageshow', function() {
-        checkAndShowRunningSleepScreenOnResume();
-      });
-
-
-
+      window.__btSplitCtx = {
+        addNewBaby,
+        btExpandedBabyMedStats,
+        btStore,
+        cancelBtLiveSleep,
+        checkAndShowRunningSleepScreenOnResume,
+        closeBtLiveSleepScreen,
+        getCurrentBaby,
+        getNowTimeStr,
+        getTodayDateKey,
+        mapLegacyTabName,
+        notifyBt,
+        openBtLiveSleepScreen,
+        openBtVaccineModal,
+        recordBtDeletedId,
+        renderBtMainContent,
+        renderBtPerfil,
+        resetBtSubTabsToFirst,
+        saveBtState,
+        selectBabyById,
+        setBtActiveTab,
+        stopAndSaveBtLiveSleep,
+        updateBtSleepTimerDisplay,
+        get btCuidadosCanStatsDate() { return btCuidadosCanStatsDate; },
+        set btCuidadosCanStatsDate(_v) { btCuidadosCanStatsDate = _v; },
+        get btCuidadosCanStatsMode() { return btCuidadosCanStatsMode; },
+        set btCuidadosCanStatsMode(_v) { btCuidadosCanStatsMode = _v; },
+        get btCuidadosDiaperStatsDate() { return btCuidadosDiaperStatsDate; },
+        set btCuidadosDiaperStatsDate(_v) { btCuidadosDiaperStatsDate = _v; },
+        get btCuidadosDiaperStatsMode() { return btCuidadosDiaperStatsMode; },
+        set btCuidadosDiaperStatsMode(_v) { btCuidadosDiaperStatsMode = _v; },
+        get btCuidadosDiaperSubTab() { return btCuidadosDiaperSubTab; },
+        set btCuidadosDiaperSubTab(_v) { btCuidadosDiaperSubTab = _v; },
+        get btCuidadosFeedStatsDate() { return btCuidadosFeedStatsDate; },
+        set btCuidadosFeedStatsDate(_v) { btCuidadosFeedStatsDate = _v; },
+        get btCuidadosFeedStatsMode() { return btCuidadosFeedStatsMode; },
+        set btCuidadosFeedStatsMode(_v) { btCuidadosFeedStatsMode = _v; },
+        get btCuidadosFeedSubTab() { return btCuidadosFeedSubTab; },
+        set btCuidadosFeedSubTab(_v) { btCuidadosFeedSubTab = _v; },
+        get btCuidadosFilter() { return btCuidadosFilter; },
+        set btCuidadosFilter(_v) { btCuidadosFilter = _v; },
+        get btCuidadosPickupStatsDate() { return btCuidadosPickupStatsDate; },
+        set btCuidadosPickupStatsDate(_v) { btCuidadosPickupStatsDate = _v; },
+        get btCuidadosPickupStatsMode() { return btCuidadosPickupStatsMode; },
+        set btCuidadosPickupStatsMode(_v) { btCuidadosPickupStatsMode = _v; },
+        get btCuidadosSleepStatsDate() { return btCuidadosSleepStatsDate; },
+        set btCuidadosSleepStatsDate(_v) { btCuidadosSleepStatsDate = _v; },
+        get btCuidadosSleepStatsMode() { return btCuidadosSleepStatsMode; },
+        set btCuidadosSleepStatsMode(_v) { btCuidadosSleepStatsMode = _v; },
+        get btCuidadosSleepSubTab() { return btCuidadosSleepSubTab; },
+        set btCuidadosSleepSubTab(_v) { btCuidadosSleepSubTab = _v; },
+        get btCuidadosSubTab() { return btCuidadosSubTab; },
+        set btCuidadosSubTab(_v) { btCuidadosSubTab = _v; },
+        get btInvDiaperStatsDate() { return btInvDiaperStatsDate; },
+        set btInvDiaperStatsDate(_v) { btInvDiaperStatsDate = _v; },
+        get btInvDiaperStatsMode() { return btInvDiaperStatsMode; },
+        set btInvDiaperStatsMode(_v) { btInvDiaperStatsMode = _v; },
+        get btInventarioSubTab() { return btInventarioSubTab; },
+        set btInventarioSubTab(_v) { btInventarioSubTab = _v; },
+        get btSaludControlStatsDate() { return btSaludControlStatsDate; },
+        set btSaludControlStatsDate(_v) { btSaludControlStatsDate = _v; },
+        get btSaludControlStatsMode() { return btSaludControlStatsMode; },
+        set btSaludControlStatsMode(_v) { btSaludControlStatsMode = _v; },
+        get btSaludControlSubTab() { return btSaludControlSubTab; },
+        set btSaludControlSubTab(_v) { btSaludControlSubTab = _v; },
+        get btSaludMedStatsDate() { return btSaludMedStatsDate; },
+        set btSaludMedStatsDate(_v) { btSaludMedStatsDate = _v; },
+        get btSaludMedStatsMode() { return btSaludMedStatsMode; },
+        set btSaludMedStatsMode(_v) { btSaludMedStatsMode = _v; },
+        get btSaludMedSubTab() { return btSaludMedSubTab; },
+        set btSaludMedSubTab(_v) { btSaludMedSubTab = _v; },
+        get btSaludSubTab() { return btSaludSubTab; },
+        set btSaludSubTab(_v) { btSaludSubTab = _v; },
+        get btSelectedDateKey() { return btSelectedDateKey; },
+        set btSelectedDateKey(_v) { btSelectedDateKey = _v; },
+        get btSleepInterval() { return btSleepInterval; },
+        set btSleepInterval(_v) { btSleepInterval = _v; }
+      };
+      function openBtQuickModal() { return window.__btSplitOpenQuickModal ? window.__btSplitOpenQuickModal() : undefined; }
       window.__btInternal = {
         getStore: () => btStore,
         setStore: (s) => { btStore = s; },

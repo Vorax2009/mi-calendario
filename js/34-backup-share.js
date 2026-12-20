@@ -31,9 +31,9 @@
           tabVisibility: tabVis,
           gcalExportPrefs: typeof getGoogleCalExportPrefs === 'function' ? getGoogleCalExportPrefs() : undefined,
           babyCloudSync: btCloudCfg,
-          vehicles: (() => { try { return JSON.parse(window.OmniStore.get('cal_vehicles_v1') || '[]'); } catch (e) { return []; } })(),
-          bills: (() => { try { return JSON.parse(window.OmniStore.get('cal_bills_v1') || '[]'); } catch (e) { return []; } })(),
-          pets: (() => { try { return JSON.parse(window.OmniStore.get('cal_pets_v1') || '[]'); } catch (e) { return []; } })(),
+          vehicles: (() => { try { return window.otSafeParseJSON(window.OmniStore.get('cal_vehicles_v1'), []); } catch (e) { return []; } })(),
+          bills: (() => { try { return window.otSafeParseJSON(window.OmniStore.get('cal_bills_v1'), []); } catch (e) { return []; } })(),
+          pets: (() => { try { return window.otSafeParseJSON(window.OmniStore.get('cal_pets_v1'), []); } catch (e) { return []; } })(),
           navPosition: (() => { try { return window.OmniStore.get('omnitask_nav_position_v1') || 'bottom'; } catch (e) { return 'bottom'; } })(),
           navFeedback: (() => { try { return window.OmniStore.get('omnitask_nav_feedback_v1') || 'both'; } catch (e) { return 'both'; } })(),
           shiftsCloudSync: (() => { try { const raw = window.OmniStore.get('cal_shifts_cloud_sync_v1'); return raw ? JSON.parse(raw) : undefined; } catch (e) { return undefined; } })(),
@@ -112,17 +112,17 @@
           safeSetBackupKey('cal_baby_cloud_sync_v1', settingsObj.babyCloudSync);
         }
         if (Array.isArray(settingsObj.bills)) {
-          const nextBills = mergeProfiles ? mergeArrayById(JSON.parse(window.OmniStore.get('cal_bills_v1') || '[]'), settingsObj.bills) : settingsObj.bills;
+          const nextBills = mergeProfiles ? mergeArrayById(window.otSafeParseJSON(window.OmniStore.get('cal_bills_v1'), []), settingsObj.bills) : settingsObj.bills;
           safeSetBackupKey('cal_bills_v1', nextBills);
           if (typeof renderBillsView === 'function') renderBillsView();
         }
         if (Array.isArray(settingsObj.pets)) {
-          const nextPets = mergeProfiles ? mergeArrayById(JSON.parse(window.OmniStore.get('cal_pets_v1') || '[]'), settingsObj.pets) : settingsObj.pets;
+          const nextPets = mergeProfiles ? mergeArrayById(window.otSafeParseJSON(window.OmniStore.get('cal_pets_v1'), []), settingsObj.pets) : settingsObj.pets;
           safeSetBackupKey('cal_pets_v1', nextPets);
           if (typeof renderPetsView === 'function') renderPetsView();
         }
         if (Array.isArray(settingsObj.vehicles)) {
-          const nextVeh = mergeProfiles ? mergeArrayById(JSON.parse(window.OmniStore.get('cal_vehicles_v1') || '[]'), settingsObj.vehicles) : settingsObj.vehicles;
+          const nextVeh = mergeProfiles ? mergeArrayById(window.otSafeParseJSON(window.OmniStore.get('cal_vehicles_v1'), []), settingsObj.vehicles) : settingsObj.vehicles;
           safeSetBackupKey('cal_vehicles_v1', nextVeh);
           if (typeof renderVehiclesView === 'function') renderVehiclesView();
         }
@@ -139,7 +139,7 @@
         if (settingsObj.healthPatients && typeof settingsObj.healthPatients === 'object') {
           let nextHp = settingsObj.healthPatients;
           if (mergeProfiles) {
-            const curHp = JSON.parse(window.OmniStore.get('mimedicina_patients_v1') || '{"activePatientId":"","patients":[]}');
+            const curHp = window.otSafeParseJSON(window.OmniStore.get('mimedicina_patients_v1'), {"activePatientId":"","patients":[]});
             nextHp = Object.assign({}, curHp, { patients: mergeArrayById(curHp.patients, settingsObj.healthPatients.patients) });
             if (!nextHp.activePatientId) nextHp.activePatientId = settingsObj.healthPatients.activePatientId || '';
           }
@@ -147,13 +147,13 @@
           if (typeof window.renderHealthPatientsBar === 'function') window.renderHealthPatientsBar();
         }
         if (Array.isArray(settingsObj.sharedRooms)) {
-          const nextRooms = mergeProfiles ? mergeArrayById(JSON.parse(window.OmniStore.get('omnitask_shared_rooms_v1') || '[]'), settingsObj.sharedRooms) : settingsObj.sharedRooms;
+          const nextRooms = mergeProfiles ? mergeArrayById(window.otSafeParseJSON(window.OmniStore.get('omnitask_shared_rooms_v1'), []), settingsObj.sharedRooms) : settingsObj.sharedRooms;
           safeSetBackupKey('omnitask_shared_rooms_v1', nextRooms);
         }
         if (settingsObj.shiftProfiles && typeof settingsObj.shiftProfiles === 'object') {
           let nextSp = settingsObj.shiftProfiles;
           if (mergeProfiles) {
-            const curSp = JSON.parse(window.OmniStore.get('cal_shift_profiles_v1') || '{"activeProfileId":"","profiles":[]}');
+            const curSp = window.otSafeParseJSON(window.OmniStore.get('cal_shift_profiles_v1'), {"activeProfileId":"","profiles":[]});
             nextSp = Object.assign({}, curSp, { profiles: mergeArrayById(curSp.profiles, settingsObj.shiftProfiles.profiles) });
             if (!nextSp.activeProfileId) nextSp.activeProfileId = settingsObj.shiftProfiles.activeProfileId || '';
           }
@@ -163,7 +163,7 @@
         if (settingsObj.billProfiles && typeof settingsObj.billProfiles === 'object') {
           let nextBp = settingsObj.billProfiles;
           if (mergeProfiles) {
-            const curBp = JSON.parse(window.OmniStore.get('cal_bill_profiles_v1') || '{"activeProfileId":"","profiles":[]}');
+            const curBp = window.otSafeParseJSON(window.OmniStore.get('cal_bill_profiles_v1'), {"activeProfileId":"","profiles":[]});
             nextBp = Object.assign({}, curBp, { profiles: mergeArrayById(curBp.profiles, settingsObj.billProfiles.profiles) });
             if (!nextBp.activeProfileId) nextBp.activeProfileId = settingsObj.billProfiles.activeProfileId || '';
           }
@@ -171,27 +171,27 @@
           if (typeof window.renderBillProfilesBar === 'function') window.renderBillProfilesBar();
         }
         if (Array.isArray(settingsObj.vehicleOwners)) {
-          const nextVo = mergeProfiles ? mergeArrayById(JSON.parse(window.OmniStore.get('omnitask_veh_owners_v1') || '[]'), settingsObj.vehicleOwners) : settingsObj.vehicleOwners;
+          const nextVo = mergeProfiles ? mergeArrayById(window.otSafeParseJSON(window.OmniStore.get('omnitask_veh_owners_v1'), []), settingsObj.vehicleOwners) : settingsObj.vehicleOwners;
           safeSetBackupKey('omnitask_veh_owners_v1', nextVo);
         }
         if (!mergeProfiles && typeof settingsObj.activeVehicleOwner === 'string') {
           try { window.OmniStore.set('omnitask_veh_active_owner_v1', settingsObj.activeVehicleOwner); } catch (e) { /* ok */ }
         }
         if (Array.isArray(settingsObj.fitnessProfiles)) {
-          const nextFp = mergeProfiles ? mergeArrayById(JSON.parse(window.OmniStore.get('omnitask_fitness_profiles_v1') || '[]'), settingsObj.fitnessProfiles) : settingsObj.fitnessProfiles;
+          const nextFp = mergeProfiles ? mergeArrayById(window.otSafeParseJSON(window.OmniStore.get('omnitask_fitness_profiles_v1'), []), settingsObj.fitnessProfiles) : settingsObj.fitnessProfiles;
           safeSetBackupKey('omnitask_fitness_profiles_v1', nextFp);
         }
         if (!mergeProfiles && typeof settingsObj.activeFitnessProfile === 'string') {
           try { window.OmniStore.set('omnitask_fitness_active_v1', settingsObj.activeFitnessProfile); } catch (e) { /* ok */ }
         }
         if (settingsObj.fitnessLogs && typeof settingsObj.fitnessLogs === 'object') {
-          const nextLogs = mergeProfiles ? Object.assign({}, JSON.parse(window.OmniStore.get('omnitask_fitness_logs_v1') || '{}'), settingsObj.fitnessLogs) : settingsObj.fitnessLogs;
+          const nextLogs = mergeProfiles ? Object.assign({}, window.otSafeParseJSON(window.OmniStore.get('omnitask_fitness_logs_v1'), {}), settingsObj.fitnessLogs) : settingsObj.fitnessLogs;
           safeSetBackupKey('omnitask_fitness_logs_v1', nextLogs);
         }
         if (settingsObj.masterProfiles && typeof settingsObj.masterProfiles === 'object') {
           let nextMp = settingsObj.masterProfiles;
           if (mergeProfiles) {
-            const curMp = JSON.parse(window.OmniStore.get('omnitask_master_profiles_v1') || '{"activeId":"","profiles":[]}');
+            const curMp = window.otSafeParseJSON(window.OmniStore.get('omnitask_master_profiles_v1'), {"activeId":"","profiles":[]});
             nextMp = Object.assign({}, curMp, { profiles: mergeArrayById(curMp.profiles, settingsObj.masterProfiles.profiles) });
             if (!nextMp.activeId) nextMp.activeId = settingsObj.masterProfiles.activeId || '';
           }
@@ -297,7 +297,7 @@
       const cutoff = Date.now() - (90 * 86400000);
       let map = {};
       try {
-        const raw = JSON.parse(window.OmniStore.get(DELETED_SHIFT_IDS_KEY) || '{}');
+        const raw = window.otSafeParseJSON(window.OmniStore.get(DELETED_SHIFT_IDS_KEY), {});
         if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
           Object.keys(raw).forEach(k => {
             if (Number(raw[k]) >= cutoff) map[k] = Number(raw[k]);
@@ -579,7 +579,8 @@
       countEl.textContent = `${total} registro(s) listos`;
     }
 
-    function openShareModal() {
+    async function openShareModal() {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('share-modal');
       const modal = document.getElementById('share-modal');
       if (modal) {
         updateShareModalPreviewCounts();
@@ -1016,7 +1017,8 @@
       `;
     }
 
-    function openImportChoiceModal(importedData) {
+    async function openImportChoiceModal(importedData) {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('import-choice-modal');
       pendingImportData = importedData;
       const summaryEl = document.getElementById('import-choice-summary');
       if (summaryEl) {
@@ -1051,7 +1053,7 @@
             btn.classList.remove('hidden');
             btn.classList.add('flex');
           }
-        }).catch(() => {});
+        }).catch(_err => { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('34-backup-share.js', _err); });
       }
       btn.classList.toggle('hidden', !hasUndo);
       btn.classList.toggle('flex', hasUndo);
@@ -1214,16 +1216,17 @@
         if (typeof window.resetBabyTrackerState === 'function') window.resetBabyTrackerState();
         try {
           try {
-            const roomsDel = JSON.parse(window.OmniStore.get('omnitask_shared_rooms_v1') || '[]');
+            const roomsDel = window.otSafeParseJSON(window.OmniStore.get('omnitask_shared_rooms_v1'), []);
             if (Array.isArray(roomsDel) && typeof window.otGetFirebaseAuthToken === 'function') {
               window.otGetFirebaseAuthToken().then(tok => {
                 roomsDel.forEach(rm => {
                   if (rm && rm.role === 'creator' && rm.roomCode) {
                     const url = `https://omnitask-12556-default-rtdb.firebaseio.com/omnitask_hub/${encodeURIComponent(rm.roomCode)}.json` + (tok ? `?auth=${encodeURIComponent(tok)}` : '');
-                    fetch(url, { method: 'DELETE' }).catch(() => {});
+                    const _delReq = window.otFetchWithTimeout(url, { method: 'DELETE' }, 8000);
+                    _delReq.catch(_err => { if (typeof window.reportAppError === 'function') window.reportAppError('34-backup-share.js', _err); });
                   }
                 });
-              }).catch(() => {});
+              }).catch(_err => { if (typeof window.reportAppError === 'function') window.reportAppError('34-backup-share.js', _err); });
             }
           } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('01-app-core.js', _err); }
           ['cal_bills_v1', 'cal_bill_profiles_v1', 'cal_pets_v1', 'cal_pets_deleted_v1', 'cal_vehicles_v1', 'omnitask_weekly_summary_v1', 'cal_weekly_hours_goal_v1', 'cal_deleted_shift_ids_v1', 'mimedicina_patients_v1', 'mimedicina_logs_v2', 'mimedicina_meds_logs_v2', 'cal_medlog_ts_v1', 'cal_safety_undo_backup_v1', 'omnitask_shared_rooms_v1', 'cal_baby_cloud_sync_v1', 'cal_shifts_cloud_sync_v1', 'cal_shift_profiles_v1', 'omnitask_hub_deleted_v1', 'omnitask_device_id_v1', 'omnitask_user_alias_v1', 'omnitask_fb_auth_cache_v1', 'omnitask_widget_theme_v1'].forEach(k => window.OmniStore.remove(k));

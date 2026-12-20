@@ -568,16 +568,33 @@
     }
   };
 
+  function ensureLangPackLoaded(lang) {
+    if (lang === 'es' || typeof window.otLoadLanguagePack !== 'function') {
+      return Promise.resolve();
+    }
+    return window.otLoadLanguagePack(lang).catch(_err => {
+      if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('21-i18n.js', _err);
+    });
+  }
+
   window.setOmniTaskLang = function (val) {
     const clean = (val === 'en' || val === 'pt' || val === 'es') ? val : 'auto';
     try { window.OmniStore.set(LANG_KEY, clean); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('21-i18n.js', _err); }
-    if (typeof renderAll === 'function') {
-      try { renderAll(); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('21-i18n.js', _err); }
-    }
-    window.applyOmniTaskI18n();
-    setTimeout(window.applyOmniTaskI18n, 60);
-    if (typeof showToast === 'function') {
-      showToast('OmniTask', window.t('toast_lang'), 'fa-globe', 'text-teal-400');
+    const resolved = window.getOmniTaskLang();
+    const applyNow = () => {
+      if (typeof renderAll === 'function') {
+        try { renderAll(); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('21-i18n.js', _err); }
+      }
+      window.applyOmniTaskI18n();
+      setTimeout(window.applyOmniTaskI18n, 60);
+      if (typeof showToast === 'function') {
+        showToast('OmniTask', window.t('toast_lang'), 'fa-globe', 'text-teal-400');
+      }
+    };
+    if (resolved !== 'es' && PHRASES[resolved] && Object.keys(PHRASES[resolved]).length === 0) {
+      ensureLangPackLoaded(resolved).then(applyNow);
+    } else {
+      applyNow();
     }
   };
 
@@ -615,11 +632,14 @@
       };
       window._otConfirmI18nWrapped = true;
     }
-    if (window.getOmniTaskLang() !== 'es') {
-      try { window.applyOmniTaskI18n(); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('21-i18n.js', _err); }
-      requestAnimationFrame(() => {
+    const _bootLang = window.getOmniTaskLang();
+    if (_bootLang !== 'es') {
+      ensureLangPackLoaded(_bootLang).then(() => {
         try { window.applyOmniTaskI18n(); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('21-i18n.js', _err); }
-        if (typeof window._hideOmniTaskSplash === 'function') window._hideOmniTaskSplash();
+        requestAnimationFrame(() => {
+          try { window.applyOmniTaskI18n(); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('21-i18n.js', _err); }
+          if (typeof window._hideOmniTaskSplash === 'function') window._hideOmniTaskSplash();
+        });
       });
     } else if (typeof window._hideOmniTaskSplash === 'function') {
       window._hideOmniTaskSplash();

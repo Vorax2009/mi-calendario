@@ -167,11 +167,11 @@
         .filter(item => item.dateKey >= todayKey)
         .sort((a, b) => a.dateKey.localeCompare(b.dateKey) ||
           String(a.note.shiftStart || '').localeCompare(String(b.note.shiftStart || '')))
-        .slice(0, 60);
+        .slice(0, 4);
 
       const displayShifts = upcomingShifts.length > 0
         ? upcomingShifts
-        : shifts.slice().sort((a, b) => b.dateKey.localeCompare(a.dateKey)).slice(0, 40);
+        : shifts.slice().sort((a, b) => b.dateKey.localeCompare(a.dateKey)).slice(0, 4);
       if (upcomingShifts.length === 0 && totalBadge && shifts.length > 0) {
         totalBadge.textContent = `${shifts.length} Registrado${shifts.length !== 1 ? 's' : ''}`;
       }
@@ -213,8 +213,8 @@
             </div>
           </div>
           <div class="flex flex-col items-stretch gap-1 shrink-0">
-            <button type="button" data-note-id="${escapeHtml(note.id)}" data-date-key="${dateKey}" data-action="editShiftFromAgenda" data-arg-el="1" class="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-purple-300 border border-slate-700 rounded-lg text-[11px] font-bold transition-all">Editar</button>
-            <button type="button" data-note-id="${escapeHtml(note.id)}" data-date-key="${dateKey}" data-action="deleteShiftFromAgenda" data-arg-el="1" class="px-2 py-1.5 bg-slate-800 hover:bg-slate-700 text-red-300 border border-slate-700 rounded-lg text-[11px] font-bold transition-all">Eliminar</button>
+            <button type="button" data-note-id="${escapeHtml(note.id)}" data-date-key="${dateKey}" data-action="editShiftFromAgenda" data-arg-el="1" class="px-2.5 py-1.5 bg-purple-900/60 hover:bg-purple-900/40 text-purple-200 border border-purple-500/50 rounded-lg text-[11px] font-bold transition-all shadow-sm">Editar</button>
+            <button type="button" data-note-id="${escapeHtml(note.id)}" data-date-key="${dateKey}" data-action="deleteShiftFromAgenda" data-arg-el="1" class="px-2.5 py-1.5 bg-red-500/20 hover:bg-red-500/25 text-red-300 border border-red-500/40 rounded-lg text-[11px] font-bold transition-all shadow-sm">Eliminar</button>
           </div>`;
         container.appendChild(card);
       });
@@ -529,13 +529,14 @@
       }
     };
 
-    function openDirectNoteModal() {
+    async function openDirectNoteModal() {
       selectedDate = new Date();
-      openDayDetailModal();
+      await openDayDetailModal();
       showCreateFormInModal();
     }
 
-    function editShiftFromAgenda(button) {
+    async function editShiftFromAgenda(button) {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('day-detail-modal');
       const note = getNoteById(button.dataset.noteId);
       const parts = button.dataset.dateKey.split('-').map(Number);
       if (!note || !note.isShift || parts.length !== 3 || parts.some(part => !Number.isInteger(part))) {
@@ -561,7 +562,8 @@
       showCreateFormInModal(note);
     }
 
-    function deleteShiftFromAgenda(button) {
+    async function deleteShiftFromAgenda(button) {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('delete-confirm-modal');
       const note = getNoteById(button.dataset.noteId);
       const parts = button.dataset.dateKey.split('-').map(Number);
       if (!note || !note.isShift || parts.length !== 3 || parts.some(part => !Number.isInteger(part))) {
@@ -858,7 +860,8 @@
       renderBirthdaysView();
     }
 
-    function editBirthdayFromList(button) {
+    async function editBirthdayFromList(button) {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('day-detail-modal');
       const note = getNoteById(button.dataset.noteId);
       const parts = button.dataset.dateKey.split('-').map(Number);
       if (!note || !note.isBirthday || note.birthdayOwnerId || parts.length !== 3 || parts.some(part => !Number.isInteger(part))) {
@@ -897,7 +900,8 @@
       confirmDeleteAction('all');
     }
 
-    function editAnniversaryFromList(button) {
+    async function editAnniversaryFromList(button) {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('day-detail-modal');
       const note = getNoteById(button.dataset.noteId);
       const parts = button.dataset.dateKey.split('-').map(Number);
       if (!note || parts.length !== 3 || parts.some(part => !Number.isInteger(part))) {
@@ -924,7 +928,8 @@
       showCreateFormInModal(note);
     }
 
-    function showBirthdayDetails(target) {
+    async function showBirthdayDetails(target) {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('birthday-detail-modal');
       const noteId = typeof target === 'string' ? target : (target && target.dataset && target.dataset.noteId);
       const note = getNoteById(noteId);
       const eventTypes = note && Array.isArray(note.eventTypes) ? note.eventTypes : [];

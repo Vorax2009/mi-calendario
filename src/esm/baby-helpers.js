@@ -82,8 +82,9 @@ export function initBtGrowthChart(btState, canvasId = 'btGrowthCanvas', opts = {
     || 'all';
   const isLightTheme = () => {
     if (opts && opts.theme) return opts.theme === 'light';
-    if (typeof appTheme !== 'undefined') return isLightTheme();
-    if (typeof window !== 'undefined' && window.appTheme) return window.isLightTheme();
+    if (typeof appTheme !== 'undefined') return appTheme === 'light';
+    if (typeof window !== 'undefined' && typeof window.isLightTheme === 'function') return !!window.isLightTheme();
+    if (typeof window !== 'undefined' && window.appTheme) return window.appTheme === 'light';
     return false;
   };
   const seriesDefs = {

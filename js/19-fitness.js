@@ -226,8 +226,9 @@
     window.renderFitnessView();
   };
 
-  window.openFitnessProfileModal = function (isEdit) {
-    const modal = document.getElementById('fitness-profile-modal');
+  window.openFitnessProfileModal = async function (isEdit) {
+    if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('fitness-profile-modal');
+        const modal = document.getElementById('fitness-profile-modal');
     if (!modal) return;
     const active = isEdit ? getActiveProfile() : null;
     document.getElementById('fit-prof-edit-id').value = active ? active.id : '';
@@ -1001,7 +1002,7 @@
       const diff = Math.round((curW - startW) * 10) / 10;
       const diffTxt = diff > 0 ? `+${diff} kg` : `${diff} kg`;
       const recentW = weightLogs.slice(0, 6).map(w => `<div class="flex justify-between text-[11px] py-1 border-b border-slate-800"><span class="text-slate-400">${esc(w.date)}</span><span class="font-bold text-slate-100">${w.weight} kg${w.waist ? ` · ${w.waist} cm` : ''}</span></div>`).join('');
-      const photosHtml = photos.slice(0, 2).map(ph => `<div class="rounded-xl overflow-hidden border border-slate-700 bg-slate-900"><img src="${ph.dataUrl}" alt="Progreso" class="w-full h-36 object-cover"><div class="p-1 text-center text-[11px] text-slate-300 font-bold">${esc(ph.date)}</div></div>`).join('');
+      const photosHtml = photos.slice(0, 2).map(ph => `<div class="rounded-xl overflow-hidden border border-slate-700 bg-slate-900"><img src="${ph.dataUrl}" alt="Progreso" loading="lazy" decoding="async" class="w-full h-36 object-cover"><div class="p-1 text-center text-[11px] text-slate-300 font-bold">${esc(ph.date)}</div></div>`).join('');
 
       bodyHtml = `
         <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 space-y-3">
@@ -1101,22 +1102,21 @@
     }
 
     mainBox.innerHTML = `
-      <div class="bg-[#1e2733] p-3.5 rounded-2xl border border-slate-700/60 shadow-lg space-y-3">
-        <div class="flex items-start justify-between gap-2.5">
-          <div class="flex items-start gap-3 min-w-0 flex-1">
-            <div data-action="openFitnessProfileModal" data-arg="true" title="Editar perfil" class="ot-hero-avatar-bills cursor-pointer active:scale-95 transition-transform overflow-hidden">${renderProfileAvatarHtml(active.avatar || active.avatarId, true)}</div>
+      <div class="bg-[#1e2733] p-2 rounded-xl border border-slate-700/60 shadow-lg space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <div data-action="openFitnessProfileModal" data-arg="true" title="Editar perfil" class="ot-hero-avatar-bills cursor-pointer active:scale-95 transition-transform overflow-hidden shrink-0" style="width:40px;height:40px;border-radius:10px;font-size:1.1rem;">${renderProfileAvatarHtml(active.avatar || active.avatarId, true)}</div>
             <div class="min-w-0 flex-1">
-              <h3 class="text-sm font-black text-slate-100 leading-tight truncate">${esc(active.name)}</h3>
-              <p class="text-[11px] text-teal-300 font-bold mt-0.5">💪 ${weekDone} / ${weekTarget} entrenos esta semana</p>
-              <p class="text-[11px] text-slate-400">Peso: ${curW} kg · IMC ${imc} · Agua ${(waterCur / 1000).toFixed(1)}/${(waterTarget / 1000).toFixed(1)}L</p>
+              <h3 class="text-xs font-black text-slate-100 leading-tight truncate">${esc(active.name)}</h3>
+              <p class="text-[11px] text-teal-300 font-bold truncate">💪 ${weekDone}/${weekTarget} · ${curW} kg · IMC ${imc} · ${(waterCur / 1000).toFixed(1)}/${(waterTarget / 1000).toFixed(1)}L</p>
             </div>
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-action="openFitnessProfileModal" data-arg="true" class="px-2.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-[11px] font-bold">Perfil</button>
-            <button type="button" data-action="deleteActiveFitnessProfile" class="px-2 py-1.5 bg-red-500/15 text-red-300 border border-red-500/40 rounded-lg text-[11px] font-bold" title="Eliminar perfil"><i class="fa-solid fa-trash-can"></i></button>
+            <button type="button" data-action="openFitnessProfileModal" data-arg="true" class="w-7 h-7 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-[11px] font-bold flex items-center justify-center shadow active:scale-95" title="Editar perfil" aria-label="Editar perfil"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" data-action="deleteActiveFitnessProfile" class="w-7 h-7 bg-red-500/15 text-red-300 border border-red-500/40 rounded-lg text-[11px] font-bold flex items-center justify-center active:scale-95" title="Eliminar perfil" aria-label="Eliminar perfil"><i class="fa-solid fa-trash-can"></i></button>
           </div>
         </div>
-        <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+        <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
           <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all" style="width:${pct}%"></div>
         </div>
         ${!active.fitnessConfigured ? `

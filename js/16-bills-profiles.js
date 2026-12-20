@@ -110,12 +110,13 @@
         if (dBtn) dBtn.classList.remove('hidden');
       };
 
-      window.openBillProfileModal = function (isEdit) {
+      window.openBillProfileModal = async function (isEdit) {
         const s = loadBillProfilesStore();
         if (!isEdit && typeof hasPaidOrTrialProAccess === 'function' && !hasPaidOrTrialProAccess() && s.profiles.length >= 1) {
           if (typeof openPremiumPaywall === 'function') openPremiumPaywall('multi_bills');
           return;
         }
+        if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('bills-profile-modal');
         const m = document.getElementById('bills-profile-modal');
         if (!m) return;
         const active = isEdit ? (s.profiles.find(p => p.id === s.activeProfileId) || s.profiles[0]) : null;

@@ -200,7 +200,7 @@
   
     /* === OMNITASK v1.1.81: TEMAS ILUSTRADOS EN TODAS LAS PESTAÑAS + TRANSPARENCIA + AVATARES === */
     :root {
-      --ot-bg-card-alpha: 0.42;
+      --ot-bg-card-alpha: 0.72;
       --ot-cal-cell-alpha: 0.17;
       --ot-header-alpha: 0.58;
     }
@@ -268,7 +268,7 @@
     html[data-bg-theme] #omnitask-app-shell main [class*="from-slate-900"],
     html[data-bg-theme] #omnitask-app-shell main [class*="from-slate-800"],
     html[data-bg-theme] #omnitask-app-shell main .ot-v117-card {
-      background-color: rgba(15, 23, 42, var(--ot-bg-card-alpha)) !important;
+      background-color: rgba(15, 23, 42, max(var(--ot-bg-card-alpha), 0.78)) !important;
       background-image: none !important;
     }
     html[data-bg-theme].theme-light #omnitask-app-shell #health-patients-bar,
@@ -284,7 +284,7 @@
     html[data-bg-theme].theme-light #omnitask-app-shell main [class*="from-slate-900"],
     html[data-bg-theme].theme-light #omnitask-app-shell main [class*="from-slate-800"],
     html[data-bg-theme].theme-light #omnitask-app-shell main .ot-v117-card {
-      background-color: rgba(255, 255, 255, var(--ot-bg-card-alpha)) !important;
+      background-color: rgba(255, 255, 255, max(var(--ot-bg-card-alpha), 0.84)) !important;
       background-image: none !important;
     }
     html[data-bg-theme] #omnitask-app-shell main #calendar-grid {
@@ -306,11 +306,11 @@
     }
     html[data-bg-theme] #omnitask-app-shell main [class*="bg-slate-"] [class*="bg-slate-"],
     html[data-bg-theme] #omnitask-app-shell main [class*="bg-[#"] [class*="bg-slate-"] {
-      background-color: rgba(15, 23, 42, calc(var(--ot-bg-card-alpha) * 0.45)) !important;
+      background-color: rgba(15, 23, 42, max(calc(var(--ot-bg-card-alpha) * 0.82), 0.72)) !important;
     }
     html[data-bg-theme].theme-light #omnitask-app-shell main [class*="bg-slate-"] [class*="bg-slate-"],
     html[data-bg-theme].theme-light #omnitask-app-shell main [class*="bg-[#"] [class*="bg-slate-"] {
-      background-color: rgba(255, 255, 255, calc(var(--ot-bg-card-alpha) * 0.45)) !important;
+      background-color: rgba(255, 255, 255, max(calc(var(--ot-bg-card-alpha) * 0.86), 0.78)) !important;
     }
     html[data-bg-theme].theme-light #omnitask-app-shell main {
       color: #0f172a;
@@ -568,13 +568,13 @@ html.nav-bottom #top-tab-header{position:fixed!important;top:auto!important;bott
     .ot-hero-avatar-veh { width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #0284c7, #06b6d4); display: flex; align-items: center; justify-content: center; font-size: 21px; flex-shrink: 0; box-shadow: 0 6px 16px rgba(6, 182, 212, 0.35); }
     .ot-profile-bar-shell { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(51, 65, 85, 0.75); border-radius: 12px; padding: 4px; display: flex; align-items: center; gap: 6px; overflow-x: auto; }
     .ot-profile-bar-shell.hidden, .ot-profile-bar-shell:empty { display: none !important; }
-    .ot-profile-bar-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 6px; border-radius: 10px; background: transparent; color: #e2e8f0; font-size: 12px; font-weight: 700; cursor: pointer; transition: background 0.15s ease; }
+    .ot-profile-bar-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 6px; border-radius: 9px; background: transparent; color: #e2e8f0; font-size: 11px; font-weight: 700; cursor: pointer; transition: background 0.15s ease; }
     .ot-profile-bar-toggle:active { transform: scale(0.99); }
     .ot-profile-bar-toggle-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .ot-profile-bar-toggle-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .ot-profile-bar-count { font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: rgba(148, 163, 184, 0.18); color: #94a3b8; }
+    .ot-profile-bar-count { font-size: 11px; font-weight: 800; padding: 0 5px; border-radius: 999px; background: rgba(148, 163, 184, 0.18); color: #94a3b8; }
     .ot-profile-bar-toggle-right { display: flex; align-items: center; gap: 5px; color: #94a3b8; font-size: 11px; font-weight: 700; flex-shrink: 0; }
-    .ot-profile-bar-collapse-btn { margin-left: auto; flex-shrink: 0; width: 28px; height: 28px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(71, 85, 105, 0.7); color: #94a3b8; cursor: pointer; transition: all 0.15s ease; }
+    .ot-profile-bar-collapse-btn { margin-left: auto; flex-shrink: 0; width: 24px; height: 24px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(71, 85, 105, 0.7); color: #94a3b8; cursor: pointer; transition: all 0.15s ease; }
     .ot-profile-bar-collapse-btn:active { transform: scale(0.94); }
     html.theme-light body .ot-profile-bar-toggle { color: #0f172a; }
     html.theme-light body .ot-profile-bar-toggle-right { color: #475569; }

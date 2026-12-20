@@ -231,7 +231,7 @@
         const liveBtn = document.getElementById('health-live-sync-btn');
         if (liveBtn) liveBtn.classList.toggle('hidden', !isSynced);
         const editBtn = document.getElementById('health-btn-edit-profile');
-        if (editBtn) editBtn.innerHTML = (active.name && active.name !== 'Paciente 1') ? '<i class="fa-solid fa-pen mr-1"></i>Perfil' : '<i class="fa-solid fa-pen mr-1"></i>Completar Perfil';
+        if (editBtn) { editBtn.innerHTML = '<i class="fa-solid fa-pen"></i>'; const lbl = (active.name && active.name !== 'Paciente 1') ? 'Editar perfil' : 'Completar perfil'; editBtn.title = lbl; editBtn.setAttribute('aria-label', lbl); }
         if (delBtn) delBtn.classList.remove('hidden');
         const cycBtn = document.getElementById('medRegistrationCycle');
         const hasCycleOn = !!(active && active.cycleConfig && active.cycleConfig.enabled);
@@ -257,7 +257,8 @@
         } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
       };
 
-      window.openPatientProfileModal = function (isEdit) {
+      window.openPatientProfileModal = async function (isEdit) {
+        if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('health-patient-modal');
         const s = loadPatientsStore();
         if (!isEdit && typeof hasPaidOrTrialProAccess === 'function' && !hasPaidOrTrialProAccess() && s.patients.length >= 1) {
           if (typeof openPremiumPaywall === 'function') openPremiumPaywall('multi_patient');
@@ -350,6 +351,95 @@
         if (typeof showToast === 'function') showToast('Paciente guardado', name, 'fa-check', 'text-emerald-400');
       };
 
+
+      window.purgeHealthDataForPatientIds = function (patientIds) {
+        try {
+          const ids = new Set((Array.isArray(patientIds) ? patientIds : [patientIds]).filter(Boolean));
+          if (ids.size === 0) return 0;
+          const removedMedIds = new Set();
+          let changed = 0;
+          if (Array.isArray(medications)) {
+            const before = medications.length;
+            medications = medications.filter(m => {
+              const pid = (m && m.patientId) || 'pat_1';
+              if (ids.has(pid)) {
+                if (m && m.id) removedMedIds.add(String(m.id));
+                return false;
+              }
+              return true;
+            });
+            if (medications.length !== before) {
+              changed += (before - medications.length);
+              if (typeof medLogs === 'object' && medLogs && removedMedIds.size > 0) {
+                Object.keys(medLogs).forEach(lk => {
+                  for (const mid of removedMedIds) {
+                    if (lk.includes('_' + mid + '_') || lk.endsWith('_' + mid) || lk.includes(mid + '_')) {
+                      delete medLogs[lk];
+                      break;
+                    }
+                  }
+                });
+              }
+              if (typeof persistMedicationData === 'function') persistMedicationData();
+            }
+          }
+          if (Array.isArray(healthControls)) {
+            const beforeC = healthControls.length;
+            healthControls = healthControls.filter(c => !ids.has((c && c.patientId) || 'pat_1'));
+            if (healthControls.length !== beforeC) {
+              changed += (beforeC - healthControls.length);
+              if (typeof persistHealthControls === 'function') persistHealthControls();
+            }
+          }
+          if (changed > 0) {
+            if (typeof renderMedsView === 'function') renderMedsView();
+            if (typeof refreshPrimaryCalendarMarkers === 'function') refreshPrimaryCalendarMarkers();
+          }
+          return changed;
+        } catch (_err) {
+          if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js:purgeHealth', _err);
+          return 0;
+        }
+      };
+
+      window.pruneOrphanHealthData = function () {
+        try {
+          const s = loadPatientsStore();
+          const validIds = new Set((s.patients || []).filter(p => p && p.id).map(p => p.id));
+          const deletedIds = Object.keys(s.deletedIds || {});
+          const toPurge = new Set(deletedIds);
+          if (validIds.size > 0) {
+            if (Array.isArray(medications)) {
+              medications.forEach(m => {
+                const pid = (m && m.patientId) || 'pat_1';
+                if (!validIds.has(pid)) toPurge.add(pid);
+              });
+            }
+            if (Array.isArray(healthControls)) {
+              healthControls.forEach(c => {
+                const pid = (c && c.patientId) || 'pat_1';
+                if (!validIds.has(pid)) toPurge.add(pid);
+              });
+            }
+          }
+          if (toPurge.size > 0) {
+            return window.purgeHealthDataForPatientIds(Array.from(toPurge));
+          }
+          return 0;
+        } catch (_err) {
+          if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js:pruneOrphan', _err);
+          return 0;
+        }
+      };
+
+      if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', () => { setTimeout(() => window.pruneOrphanHealthData(), 600); });
+        } else {
+          setTimeout(() => window.pruneOrphanHealthData(), 600);
+        }
+      }
+
       window.deleteActiveHealthPatient = function () {
         const s = loadPatientsStore();
         if (!s.patients.length) return;
@@ -363,16 +453,9 @@
             s.activePatientId = s.patients[0].id;
             savePatientsStore(s);
           }
-          try {
-            if (Array.isArray(medications)) {
-              medications = medications.filter(m => ((m && m.patientId) || 'pat_1') !== active.id);
-              if (typeof persistMedicationData === 'function') persistMedicationData();
-            }
-            if (Array.isArray(healthControls)) {
-              healthControls = healthControls.filter(c => ((c && c.patientId) || 'pat_1') !== active.id);
-              if (typeof persistHealthControls === 'function') persistHealthControls();
-            }
-          } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('13-sync-hub-core.js', _err); }
+          if (typeof window.purgeHealthDataForPatientIds === 'function') {
+            window.purgeHealthDataForPatientIds([active.id]);
+          }
           if (typeof renderMedsView === 'function') renderMedsView();
           if (typeof refreshPrimaryCalendarMarkers === 'function') refreshPrimaryCalendarMarkers();
           if (typeof window.triggerFamilyRoomSync === 'function') window.triggerFamilyRoomSync();

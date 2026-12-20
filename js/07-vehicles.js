@@ -284,7 +284,8 @@
         try { window.OmniStore.set(VEH_ACTIVE_OWNER_KEY, String(id)); } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('07-vehicles.js', _err); }
         if (typeof window.renderVehiclesView === 'function') window.renderVehiclesView();
       };
-      window.openVehOwnerProfileModal = function (isEdit) {
+      window.openVehOwnerProfileModal = async function (isEdit) {
+        if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('veh-owner-profile-modal');
         const modal = document.getElementById('veh-owner-profile-modal');
         if (!modal) return;
         const act = isEdit ? getActiveVehOwner() : null;
@@ -345,7 +346,8 @@
         renderVehiclesView();
         if (typeof showToast === 'function') showToast('Kilometraje actualizado', `${item.name}: ${n.toLocaleString('es-CL')} km`, 'fa-gauge-high', 'text-sky-400');
       };
-      window.openVehicleModal = function (id = null) {
+      window.openVehicleModal = async function (id = null) {
+        if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('vehicle-form-modal');
         const modal = document.getElementById('vehicle-form-modal');
         if (!modal) return;
         const list = loadVehicles();
@@ -475,7 +477,7 @@
         if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
       };
 
-      window.renewVehicleItemOneYear = function (id, field, months) {
+      window.renewVehicleItemOneYear = async function (id, field, months) {
         const addMonths = Number(months) === 6 ? 6 : 12;
         window._vehRenewMonths = addMonths;
         const listCheck = loadVehicles();
@@ -486,6 +488,7 @@
         const nowDt = new Date();
         const todayIso = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, '0')}-${String(nowDt.getDate()).padStart(2, '0')}`;
 
+        if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('vehicle-complete-modal');
         const modal = document.getElementById('vehicle-complete-modal');
         if (!modal) return;
         document.getElementById('veh-comp-id').value = id;
@@ -564,7 +567,8 @@
         if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
       };
 
-      window.openVehicleHistoryDetailModal = function (vehId, histId) {
+      window.openVehicleHistoryDetailModal = async function (vehId, histId) {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('vehicle-history-detail-modal');
         const list = loadVehicles();
         const v = list.find(x => x.id === vehId);
         if (!v || !Array.isArray(v.history)) return;

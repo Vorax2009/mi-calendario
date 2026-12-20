@@ -142,7 +142,8 @@
       renderMedicationStats();
     }
 
-    function openMedModal(editId = null, presetDateKey = null) {
+    async function openMedModal(editId = null, presetDateKey = null) {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('medModal');
       const modal = document.getElementById('medModal');
       const form = document.getElementById('medForm');
       const _editMObj = editId ? medications.find(m => m.id === editId) : null;

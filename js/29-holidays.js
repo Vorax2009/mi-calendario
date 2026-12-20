@@ -514,10 +514,7 @@
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
       holidayApiFetchInFlight.add(flightKey);
       try {
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
-        const res = await fetch(`https://date.nager.at/api/v3/PublicHolidays/${y}/${code}`, controller ? { signal: controller.signal } : {});
-        if (timer) clearTimeout(timer);
+        const res = await window.otFetchWithTimeout(`https://date.nager.at/api/v3/PublicHolidays/${y}/${code}`, {}, 5000);
         if (!res.ok) return false;
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
@@ -592,7 +589,8 @@
       }
     }
 
-    function openHolidaysModal() {
+    async function openHolidaysModal() {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('holidays-modal');
       if (!requirePremiumFeature('holidays')) return;
       holidaysModalYear = currentDate.getFullYear();
       syncHolidayUIControls();

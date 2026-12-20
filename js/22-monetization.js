@@ -255,7 +255,7 @@
           const putResp = await (window.otFetchWithTimeout || fetch)(url, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ firstSeenMs: authoritativeTs, v: (typeof window.OMNITASK_APP_VERSION === 'string' && window.OMNITASK_APP_VERSION) ? window.OMNITASK_APP_VERSION : '1.4.3' })
+            body: JSON.stringify({ firstSeenMs: authoritativeTs, v: (typeof window.OMNITASK_APP_VERSION === 'string' && window.OMNITASK_APP_VERSION) ? window.OMNITASK_APP_VERSION : '1.4.4' })
           });
           if (!putResp.ok) {
             scheduleTrialLockRetry();
@@ -383,7 +383,7 @@
             badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
             desc.textContent = `Te quedan ${hrsLeft} hora(s) de prueba completa (incluye PDF, múltiples perfiles y temas). Turnos, Salud, Bebé, Finanzas, Mascotas y Fitness siguen libres sin videos.`;
           } else {
-            badge.textContent = '🎬 Módulos Libres';
+            badge.textContent = '✨ Módulos Libres';
             badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
             desc.textContent = `Turnos, Salud, Bebé, Finanzas, Mascotas y Fitness están libres sin necesidad de videos. Compra OmniTask Premium (${PREMIUM_PRICE_LABEL} pago único) para Reportes PDF, perfiles ilimitados y todos los temas.`;
           }
@@ -551,7 +551,8 @@
       }
     }
 
-    function openPremiumPaywall(view) {
+    async function openPremiumPaywall(view) {
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('premiumPaywallModal');
       if (typeof window.otTrackEvent === 'function') window.otTrackEvent('paywall_opened', { trigger_module: String(view || 'pro') });
       const modal = document.getElementById('premiumPaywallModal');
       if (!modal) return;
@@ -886,10 +887,11 @@
       setWelcomeStepUI(_welcomeStep + delta);
     };
 
-    function openWelcomeOnboarding(force) {
+    async function openWelcomeOnboarding(force) {
       if (!force) {
         try { if (window.OmniStore.get('omnitask_welcome_seen_v1') === '1') return; } catch (_err) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('22-monetization.js', _err); }
       }
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('welcome-onboarding-modal');
       const modal = document.getElementById('welcome-onboarding-modal');
       if (!modal) return;
       setWelcomeStepUI(1);

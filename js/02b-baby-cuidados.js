@@ -86,27 +86,31 @@
               </div>
 
               <!-- Sub-pestañas: Hoy vs Historial y Estadísticas -->
-              <div class="flex bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 text-center text-xs">
-                <button type="button" data-bt-feed-subtab="today" class="flex-1 py-1.5 rounded-lg font-bold transition-all ${activeFeedTab === 'today' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}">
+              <div class="flex items-stretch bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 text-center text-xs gap-1">
+                <button type="button" data-bt-feed-subtab="today" class="flex-1 py-1.5 px-1.5 rounded-lg font-bold transition-all flex items-center justify-center leading-tight ${activeFeedTab === 'today' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}">
                   Hoy (${todayFeed.length})
                 </button>
-                <button type="button" data-bt-feed-subtab="stock" class="flex-1 py-1.5 rounded-lg font-bold transition-all ${activeFeedTab === 'stock' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}">
+                <button type="button" data-bt-feed-subtab="stock" class="flex-1 py-1.5 px-1.5 rounded-lg font-bold transition-all flex items-center justify-center leading-tight ${activeFeedTab === 'stock' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}">
                   📦 Stock
                 </button>
-                <button type="button" data-bt-feed-subtab="stats" class="flex-1 py-1.5 rounded-lg font-bold transition-all ${activeFeedTab === 'stats' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}">
-                  Historial y Estadísticas (${feedEntries.length})
+                <button type="button" data-bt-feed-subtab="stats" class="flex-1 py-1.5 px-1.5 rounded-lg font-bold transition-all flex items-center justify-center leading-tight ${activeFeedTab === 'stats' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'}">
+                  Historial (${feedEntries.length})
                 </button>
               </div>
 
               ${activeFeedTab === 'today' ? `
                 <div class="space-y-3">
                   <!-- Botones rápidos de toma -->
-                  <div class="grid grid-cols-3 gap-1.5">
-                    <button type="button" data-bt-quick-feed="milk" class="py-2 px-2 bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-700 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95">🍼 +120 ml Leche</button>
-                    <button type="button" data-bt-quick-feed="solid" class="py-2 px-2 bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95">🍎 +Comida Sólida</button>
-                    <button type="button" data-bt-quick-feed="water" class="py-2 px-2 bg-slate-900 hover:bg-slate-800 text-teal-300 border border-slate-700 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95">💧 +50 ml Agua</button>
-                    <button type="button" data-bt-quick-feed="breast_left" class="py-2 px-2 bg-slate-900 hover:bg-slate-800 text-pink-300 border border-pink-500/35 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95">🤱 Pecho Izq</button>
-                    <button type="button" data-bt-quick-feed="breast_right" class="py-2 px-2 bg-slate-900 hover:bg-slate-800 text-pink-300 border border-pink-500/35 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95">🤱 Pecho Der</button>
+                  <div class="space-y-1.5">
+                    <div class="grid grid-cols-3 gap-1.5">
+                      <button type="button" data-bt-quick-feed="milk" class="py-2 px-2 bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-700 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95">🍼 +120 ml Leche</button>
+                      <button type="button" data-bt-quick-feed="solid" class="py-2 px-2 bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95">🍎 +Comida Sólida</button>
+                      <button type="button" data-bt-quick-feed="water" class="py-2 px-2 bg-slate-900 hover:bg-slate-800 text-teal-300 border border-slate-700 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95">💧 +50 ml Agua</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <button type="button" data-bt-quick-feed="breast_left" class="py-2 px-2 bg-slate-900 hover:bg-slate-800 text-pink-300 border border-pink-500/35 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95">🤱 Pecho Izq</button>
+                      <button type="button" data-bt-quick-feed="breast_right" class="py-2 px-2 bg-slate-900 hover:bg-slate-800 text-pink-300 border border-pink-500/35 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 active:scale-95">🤱 Pecho Der</button>
+                    </div>
                   </div>
 
                   <!-- KPIs de Hoy -->

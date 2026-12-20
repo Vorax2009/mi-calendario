@@ -64,8 +64,9 @@
       return prefs;
     }
 
-    function openGoogleCalExportModal() {
+    async function openGoogleCalExportModal() {
       if (!requirePremiumFeature('gcal')) return;
+      if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('google-cal-export-modal');
       const modal = document.getElementById('google-cal-export-modal');
       if (!modal) {
         exportAllToGoogleCalendarICS();

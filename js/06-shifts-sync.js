@@ -93,11 +93,12 @@
         return code;
       };
 
-      window.openShiftsCloudSyncModal = function () {
+      window.openShiftsCloudSyncModal = async function () {
         if (typeof hasFullAccess === 'function' && !hasFullAccess()) {
           if (typeof openPremiumPaywall === 'function') openPremiumPaywall('cloud_sync');
           return;
         }
+        if (typeof window.otEnsureModal === 'function') await window.otEnsureModal('shiftsCloudSyncModal');
         const modal = document.getElementById('shiftsCloudSyncModal');
         if (!modal) return;
         const rIn = document.getElementById('shiftsCloudSyncRoomCode');
@@ -122,7 +123,7 @@
         shiftsSyncing = true;
         updateShiftsCloudUI('syncing');
         try {
-          const res = await fetch(endpoint, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
+          const res = await (window.otFetchWithTimeout || fetch)(endpoint, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const remote = await res.json();
           if (remote && remote.sharedShifts && typeof mergeRemoteShiftsSnapshot === 'function') {
@@ -137,7 +138,7 @@
               updatedBy: shiftsCloudConfig.deviceName || 'Familiar',
               sharedShifts: buildSharedShiftsSnapshot()
             };
-            const putRes = await fetch(endpoint, {
+            const putRes = await (window.otFetchWithTimeout || fetch)(endpoint, {
               method: 'PUT',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(payload)
@@ -235,7 +236,7 @@
         const val = document.getElementById('shiftsCloudSyncGeneratedCode')?.value || '';
         if (!val) return;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(val).then(() => showToast('Copiado', 'Código de Turnos copiado.', 'fa-copy', 'text-purple-300')).catch(() => {});
+          navigator.clipboard.writeText(val).then(() => showToast('Copiado', 'Código de Turnos copiado.', 'fa-copy', 'text-purple-300')).catch(_err => { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('06-shifts-sync.js', _err); });
         }
       };
 
@@ -251,7 +252,7 @@
         const endpoint = getShiftsEndpoint();
         stopShiftsCloudListener();
         if (endpoint) {
-          try { await fetch(endpoint, { method: 'DELETE' }); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('06-shifts-sync.js', e); }
+          try { await (window.otFetchWithTimeout || fetch)(endpoint, { method: 'DELETE' }); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('06-shifts-sync.js', e); }
         }
         saveShiftsCloudConfigState({ enabled: false, roomCode: '', deviceName: shiftsCloudConfig.deviceName || '' });
         const rIn = document.getElementById('shiftsCloudSyncRoomCode');

@@ -231,10 +231,12 @@
   }
 
   function invokeWithPass(el, attrName, e) {
-    const fnName = el.getAttribute(attrName);
-    if (!fnName) return;
-    const fn = resolveFn(fnName);
-    if (!fn) return;
+    const rawNames = el.getAttribute(attrName);
+    if (!rawNames) return;
+    const names = rawNames.split(';').map(s => s.trim()).filter(Boolean);
+    for (let _ni = 0; _ni < names.length; _ni++) {
+      const fn = resolveFn(names[_ni]);
+      if (!fn) continue;
     const pass = el.getAttribute('data-pass');
     if (pass === 'value') fn.call(el, el.value, e);
     else if (pass === 'el') fn.call(el, el, e);
@@ -252,6 +254,7 @@
       const arg = el.getAttribute('data-arg');
       if (arg !== null) fn.call(el, arg, e);
       else fn.call(el);
+    }
     }
   }
 

@@ -135,7 +135,7 @@
     window.applyBgTheme = applyBgTheme;
     window.selectBgTheme = selectBgTheme;
     const STORAGE_KEY_BG_OPACITY = 'cal_bg_opacity_v1';
-    let activeBgOpacity = Math.min(85, Math.max(10, Number(readStoredValue(STORAGE_KEY_BG_OPACITY, '42')) || 42));
+    let activeBgOpacity = Math.min(85, Math.max(10, Number(readStoredValue(STORAGE_KEY_BG_OPACITY, '72')) || 72));
     function applyBgOpacity() {
       const a = activeBgOpacity / 100;
       const cellA = Math.max(0.05, +(a * 0.40).toFixed(2));
@@ -149,7 +149,7 @@
       if (sld && Number(sld.value) !== activeBgOpacity) sld.value = String(activeBgOpacity);
     }
     function setBgThemeOpacity(val) {
-      activeBgOpacity = Math.min(85, Math.max(10, Number(val) || 42));
+      activeBgOpacity = Math.min(85, Math.max(10, Number(val) || 72));
       try { window.OmniStore.set(STORAGE_KEY_BG_OPACITY, String(activeBgOpacity)); } catch (e) { if (typeof window !== 'undefined' && typeof window.reportAppError === 'function') window.reportAppError('01-app-core.js', e); }
       applyBgOpacity();
     }
@@ -324,5 +324,13 @@
       { id: 'anonuevo_osito', cat: 'anonuevo', name: 'Osito Año Nuevo', img: './avatars/anonuevo_osito.webp' },
       { id: 'anonuevo_reloj', cat: 'anonuevo', name: 'Reloj Medianoche', img: './avatars/anonuevo_reloj.webp' },
       { id: 'anonuevo_estrella', cat: 'anonuevo', name: 'Estrella Año Nuevo', img: './avatars/anonuevo_estrella.webp' },
-      { id: 'anonuevo_brindis', cat: 'anonuevo', name: 'Caballero Año Nuevo', img: './avatars/anonuevo_brindis.webp' }
+      { id: 'anonuevo_brindis', cat: 'anonuevo', name: 'Caballero Año Nuevo', img: './avatars/anonuevo_brindis.webp' },
+      { id: 'sala_casa', cat: 'sala', name: 'Casa Familiar', img: './avatars/sala_casa.webp' },
+      { id: 'sala_familia', cat: 'sala', name: 'Familia', img: './avatars/sala_familia.webp' },
+      { id: 'sala_abuelos_casa', cat: 'sala', name: 'Casa de Abuelos', img: './avatars/sala_abuelos_casa.webp' },
+      { id: 'sala_hogar', cat: 'sala', name: 'Hogar', img: './avatars/sala_hogar.webp' },
+      { id: 'sala_depto', cat: 'sala', name: 'Departamento', img: './avatars/sala_depto.webp' },
+      { id: 'sala_llaves', cat: 'sala', name: 'Llaves del Hogar', img: './avatars/sala_llaves.webp' },
+      { id: 'sala_abuelos', cat: 'sala', name: 'Abuelos', img: './avatars/sala_abuelos.webp' },
+      { id: 'sala_cuna', cat: 'sala', name: 'Pieza del Bebé', img: './avatars/sala_cuna.webp' }
     ];
